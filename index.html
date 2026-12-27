@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="CestaSmart — Assistente inteligente mobile-first para compras de supermercado com OCR de etiquetas, leitor de código de barras, revisão de preços pendentes, NFC-e, orçamento e histórico." />
+  <meta name="theme-color" content="#059669" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="CestaSmart" />
+
+  <title>CestaSmart — Assistente Inteligente de Compras</title>
+
+  <!-- PWA Manifest & Icons (relative paths for GitHub Pages) -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Custom Design System & Themes -->
+  <link rel="stylesheet" href="./assets/css/styles.css" />
+</head>
+<body>
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <div class="app-shell">
+    <!-- Sticky Header -->
+    <header class="app-header px-4 py-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="./assets/icons/icon.svg" alt="Ícone CestaSmart" class="w-9 h-9 rounded-xl shrink-0 shadow-sm" />
+          <div class="min-w-0">
+            <h1 class="font-display font-extrabold text-lg leading-none text-primary truncate">CestaSmart</h1>
+            <p id="header-sync-status" class="text-[11px] text-muted font-medium truncate mt-0.5">
+              Salvo localmente • Offline pronto
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btn-install-pwa" class="touch-btn btn-secondary text-xs px-3 hidden-view" title="Instalar aplicativo">
+            📲 Instalar
+          </button>
+          <button type="button" id="btn-header-theme" class="touch-btn btn-secondary p-0" aria-label="Alternar tema claro/escuro" title="Alternar tema">
+            <span id="header-theme-icon" class="text-lg">🌙</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Views -->
+    <main class="px-3.5 pt-3.5 space-y-3.5">
+      <!-- ==================== VIEW 1: COMPRAS (LISTA & CARRINHO) ==================== -->
+      <section id="view-shop" class="space-y-3.5" aria-label="Lista e Carrinho de Compras">
+        <!-- Store & Budget Card -->
+        <div id="budget-summary-card"></div>
+
+        <!-- Pending Prices Quick Shortcut Banner (Cart only when pending > 0) -->
+        <div id="pending-banner" class="hidden-view"></div>
+
+        <!-- Quick Switch: Minha Lista vs Meu Carrinho -->
+        <div class="segmented-control" role="tablist" aria-label="Alternar entre Lista e Carrinho">
+          <button type="button" role="tab" id="subtab-list" class="segmented-tab" aria-selected="false">
+            <span>📝</span>
+            <span>Minha Lista</span>
+            <span id="badge-list-count" class="text-xs px-2 py-0.5 rounded-full tabular-nums" style="background:var(--bg-subtle)">0</span>
+          </button>
+          <button type="button" role="tab" id="subtab-cart" class="segmented-tab active" aria-selected="true">
+            <span>🛒</span>
+            <span>Meu Carrinho</span>
+            <span id="badge-cart-count" class="text-xs px-2 py-0.5 rounded-full tabular-nums" style="background:var(--accent-soft); color:var(--accent)">0</span>
+          </button>
+        </div>
+
+        <!-- Real-time Search + 1-Tap Sort + Quick Camera -->
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1 min-w-0">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" aria-hidden="true">🔍</span>
+            <input type="search" id="search-input" class="field-input pl-10 pr-3" placeholder="Buscar produto..." autocomplete="off" />
+          </div>
+          <button type="button" id="btn-quick-ocr" class="touch-btn btn-secondary px-3 shrink-0" title="Ler etiqueta com câmera (OCR)" aria-label="Ler etiqueta com câmera">
+            📷
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <div id="category-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 flex-1"></div>
+          <select id="sort-select" class="field-input w-auto text-xs font-semibold py-1 px-2.5 shrink-0" style="min-height:38px" aria-label="Ordenar produtos">
+            <option value="recent">Recentes</option>
+            <option value="pending-first">Pendentes 1º</option>
+            <option value="price-asc">Menor preço</option>
+            <option value="price-desc">Maior preço</option>
+            <option value="alpha-asc">A – Z</option>
+            <option value="qty-desc">Maior qtd.</option>
+          </select>
+        </div>
+
+        <!-- Product Items List -->
+        <div id="items-container" class="space-y-2.5"></div>
+      </section>
+
+      <!-- ==================== VIEW 2: SCANNER, OCR & NFC-e ==================== -->
+      <section id="view-scanner" class="space-y-3.5 hidden-view" aria-label="Câmera OCR, Código de Barras e Nota Fiscal">
+        <div class="surface-card p-4 space-y-3.5">
+          <div>
+            <h2 class="font-display font-extrabold text-lg text-primary">Central de Leitura Inteligente</h2>
+            <p class="text-xs text-secondary mt-0.5">
+              Leia etiquetas de preço na gôndola, códigos de barras EAN-13 ou valide sua nota fiscal (NFC-e).
+            </p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl" style="background: var(--bg-subtle)">
+            <button type="button" data-scanner-mode="ocr" class="scanner-mode-btn touch-btn text-xs rounded-xl btn-primary">
+              🏷️ Etiqueta OCR
+            </button>
+            <button type="button" data-scanner-mode="barcode" class="scanner-mode-btn touch-btn text-xs rounded-xl btn-ghost">
+              📊 Cód. Barras
+            </button>
+            <button type="button" data-scanner-mode="nfce" class="scanner-mode-btn touch-btn text-xs rounded-xl btn-ghost">
+              🧾 NFC-e
+            </button>
+          </div>
+
+          <!-- Panel A: OCR Shelf Tag -->
+          <div id="panel-ocr" class="space-y-3">
+            <div class="ocr-viewfinder-wrap">
+              <video id="ocr-video" class="w-full h-full object-cover" playsinline muted></video>
+              <div class="ocr-viewfinder-frame"></div>
+              <div id="ocr-camera-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-white text-center p-4 bg-slate-900/85">
+                <span class="text-3xl mb-2">📷</span>
+                <p class="text-sm font-semibold">Aponte para a etiqueta da prateleira</p>
+                <p class="text-xs text-slate-300 mt-1">Centralize o nome do produto e o preço dentro do quadro pontilhado.</p>
+              </div>
+            </div>
+
+            <div id="ocr-progress-wrap" class="hidden-view space-y-1.5">
+              <div class="flex items-center justify-between text-xs font-semibold text-secondary">
+                <span id="ocr-progress-text">Iniciando OCR...</span>
+                <span id="ocr-progress-pct" class="tabular-nums">0%</span>
+              </div>
+              <div class="w-full h-2 rounded-full overflow-hidden" style="background: var(--bg-subtle)">
+                <div id="ocr-progress-bar" class="h-full rounded-full transition-all" style="width:0%; background: var(--accent)"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="btn-ocr-start" class="touch-btn btn-primary text-xs">
+                📷 Ativar Câmera
+              </button>
+              <button type="button" id="btn-ocr-capture" class="touch-btn btn-primary text-xs hidden-view">
+                ✨ Ler Etiqueta
+              </button>
+              <label class="touch-btn btn-secondary text-xs cursor-pointer">
+                <span>🖼️ Foto da Galeria</span>
+                <input type="file" id="ocr-file-input" accept="image/*" capture="environment" class="hidden" />
+              </label>
+            </div>
+            <button type="button" id="btn-ocr-stop" class="touch-btn btn-ghost text-xs w-full hidden-view">
+              Desligar câmera
+            </button>
+          </div>
+
+          <!-- Panel B: Barcode EAN-13 + Open Food Facts -->
+          <div id="panel-barcode" class="space-y-3 hidden-view">
+            <div id="barcode-reader" class="rounded-2xl overflow-hidden bg-slate-900 min-h-[220px] flex items-center justify-center text-slate-300 text-xs p-4 text-center">
+              Toque em "Escanear Código de Barras" para abrir a câmera ou digite o EAN-13 abaixo.
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="btn-barcode-start" class="touch-btn btn-primary text-xs">
+                📷 Escanear EAN-13
+              </button>
+              <button type="button" id="btn-barcode-stop" class="touch-btn btn-danger-soft text-xs hidden-view">
+                ⏹ Parar Scanner
+              </button>
+              <label class="touch-btn btn-secondary text-xs cursor-pointer">
+                <span>🖼️ Ler de Foto</span>
+                <input type="file" id="barcode-file-input" accept="image/*" class="hidden" />
+              </label>
+            </div>
+
+            <form id="manual-ean-form" class="flex gap-2">
+              <input type="text" id="manual-ean-input" inputmode="numeric" pattern="[0-9]*" class="field-input flex-1" placeholder="Ou digite o código de barras (EAN-13)..." />
+              <button type="submit" class="touch-btn btn-secondary px-4 text-xs shrink-0">Buscar</button>
+            </form>
+            <p class="text-[11px] text-muted">
+              Consulta automaticamente seu histórico local (sugerindo o último preço pago) e a base aberta Open Food Facts para preencher o nome do produto.
+            </p>
+          </div>
+
+          <!-- Panel C: NFC-e QR Code & SEFAZ Authenticity -->
+          <div id="panel-nfce" class="space-y-3 hidden-view">
+            <div id="nfce-reader" class="rounded-2xl overflow-hidden bg-slate-900 min-h-[220px] flex items-center justify-center text-slate-300 text-xs p-4 text-center">
+              Escaneie o QR Code da Nota Fiscal (NFC-e) ou cole o link / chave de 44 dígitos abaixo.
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="btn-nfce-start" class="touch-btn btn-primary text-xs">
+                📷 Ler QR da NFC-e
+              </button>
+              <button type="button" id="btn-nfce-stop" class="touch-btn btn-danger-soft text-xs hidden-view">
+                ⏹ Parar Leitor
+              </button>
+              <label class="touch-btn btn-secondary text-xs cursor-pointer">
+                <span>🖼️ Foto do QR</span>
+                <input type="file" id="nfce-file-input" accept="image/*" class="hidden" />
+              </label>
+            </div>
+
+            <form id="manual-nfce-form" class="space-y-2">
+              <input type="text" id="manual-nfce-input" class="field-input text-xs" placeholder="Cole o link do QR Code ou a chave de acesso (44 dígitos)..." />
+              <button type="submit" class="touch-btn btn-secondary w-full text-xs">
+                🔎 Extrair Chave e Validar na SEFAZ
+              </button>
+            </form>
+
+            <div id="nfce-result-box" class="hidden-view"></div>
+
+            <div class="pt-2 border-t" style="border-color: var(--border-color)">
+              <h3 class="font-display font-bold text-sm text-primary mb-2">Notas Fiscais Verificadas</h3>
+              <div id="nfce-history-list" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: HISTÓRICO & GRÁFICOS ==================== -->
+      <section id="view-history" class="space-y-3.5 hidden-view" aria-label="Histórico de Compras e Gastos">
+        <div id="history-stats-grid"></div>
+
+        <div class="surface-card p-4">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-display font-bold text-base text-primary">Evolução de Gastos</h2>
+            <span class="text-xs text-muted">Últimas compras</span>
+          </div>
+          <div id="history-chart-container"></div>
+        </div>
+
+        <div class="space-y-2.5">
+          <h2 class="font-display font-bold text-base text-primary px-0.5">Compras Anteriores</h2>
+          <div id="history-list-container" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 4: AJUSTES, TEMAS & NUVEM ==================== -->
+      <section id="view-settings" class="space-y-3.5 hidden-view" aria-label="Configurações, Temas e Nuvem">
+        <!-- Theme & Contrast -->
+        <div class="surface-card p-4 space-y-4">
+          <div>
+            <h2 class="font-display font-bold text-base text-primary">Aparência e Contraste</h2>
+            <p class="text-xs text-secondary mt-0.5">Otimizado para leitura rápida sob luz forte de supermercados.</p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-theme-choice="light" class="theme-choice-btn touch-btn btn-secondary text-xs">☀️ Claro</button>
+            <button type="button" data-theme-choice="dark" class="theme-choice-btn touch-btn btn-secondary text-xs">🌙 Escuro</button>
+            <button type="button" data-theme-choice="system" class="theme-choice-btn touch-btn btn-secondary text-xs">📱 Auto</button>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-secondary mb-2">Cor de Destaque</label>
+            <div id="accent-swatches" class="grid grid-cols-3 gap-2"></div>
+            <div class="flex items-center justify-between gap-3 mt-3 p-3 rounded-xl" style="background: var(--bg-subtle)">
+              <span class="text-xs font-semibold text-primary">Cor personalizada</span>
+              <input type="color" id="custom-accent-picker" value="#059669" class="w-11 h-9 rounded-lg border-0 cursor-pointer bg-transparent" aria-label="Escolher cor de destaque personalizada" />
+            </div>
+          </div>
+
+          <label class="flex items-center justify-between gap-3 p-3 rounded-xl cursor-pointer" style="background: var(--bg-subtle)">
+            <div>
+              <div class="text-sm font-bold text-primary">Alto Contraste (Supermercado)</div>
+              <div class="text-xs text-muted">Bordas reforçadas e preços ampliados</div>
+            </div>
+            <input type="checkbox" id="toggle-high-contrast" class="w-5 h-5 accent-emerald-600 cursor-pointer" />
+          </label>
+        </div>
+
+        <!-- Google Account Sync (Optional Firebase) -->
+        <div class="surface-card p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="font-display font-bold text-base text-primary">Conta Google (Nuvem Opcional)</h2>
+              <p class="text-xs text-secondary mt-0.5">
+                Sincronize listas, carrinho e histórico via Firebase Auth + Firestore. O modo local funciona 100% sem login.
+              </p>
+            </div>
+            <span id="cloud-status-pill" class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" style="background: var(--bg-subtle); color: var(--text-secondary)">
+              Local
+            </span>
+          </div>
+
+          <div id="cloud-user-info" class="hidden-view p-3 rounded-xl flex items-center justify-between gap-3" style="background: var(--bg-subtle)">
+            <div class="min-w-0">
+              <div id="cloud-user-name" class="font-bold text-sm text-primary truncate"></div>
+              <div id="cloud-user-email" class="text-xs text-muted truncate"></div>
+            </div>
+            <button type="button" id="btn-cloud-signout" class="touch-btn btn-danger-soft text-xs px-3 shrink-0">Sair</button>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="btn-google-signin" class="touch-btn btn-primary text-xs flex-1">
+              ☁️ Entrar com Google
+            </button>
+            <button type="button" id="btn-cloud-sync-now" class="touch-btn btn-secondary text-xs hidden-view">
+              🔄 Sincronizar Agora
+            </button>
+          </div>
+
+          <details class="text-xs">
+            <summary class="cursor-pointer font-semibold text-accent py-1">
+              Configurar credenciais do Firebase (opcional)
+            </summary>
+            <form id="firebase-config-form" class="space-y-2 mt-2 pt-2 border-t" style="border-color: var(--border-color)">
+              <p class="text-muted leading-relaxed">
+                Cole o JSON do objeto <code>firebaseConfig</code> do Console Firebase (ou edite <code>js/config/firebase-config.js</code> no repositório).
+              </p>
+              <textarea id="firebase-config-json" rows="4" class="field-input font-mono text-xs" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+              <div class="flex gap-2">
+                <button type="submit" class="touch-btn btn-primary text-xs flex-1">Salvar Credenciais</button>
+                <button type="button" id="btn-clear-firebase-cfg" class="touch-btn btn-secondary text-xs px-3">Limpar</button>
+              </div>
+            </form>
+          </details>
+        </div>
+
+        <!-- Local Data & Backup -->
+        <div class="surface-card p-4 space-y-2.5">
+          <h2 class="font-display font-bold text-base text-primary">Dados e Backup Local</h2>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btn-backup-export" class="touch-btn btn-secondary text-xs">
+              💾 Exportar JSON
+            </button>
+            <label class="touch-btn btn-secondary text-xs cursor-pointer">
+              <span>📂 Importar JSON</span>
+              <input type="file" id="backup-import-input" accept="application/json,.json" class="hidden" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-action="load-sample" class="touch-btn btn-secondary text-xs">
+              ✨ Carregar Exemplo
+            </button>
+            <button type="button" id="btn-reset-all" class="touch-btn btn-danger-soft text-xs">
+              ⚠️ Zerar Tudo
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Action Button (Visible on Shop View when items exist) -->
+    <button type="button" id="fab-add-item" class="fab-add" aria-label="Adicionar novo produto" title="Adicionar produto">
+      <span class="leading-none" aria-hidden="true">＋</span>
+    </button>
+
+    <!-- Fixed Bottom Navigation (One-handed Mobile Ergonomics) -->
+    <nav class="bottom-nav" aria-label="Navegação principal">
+      <button type="button" data-nav="shop" class="bottom-nav-btn active" aria-current="page">
+        <span class="text-xl leading-none" aria-hidden="true">🛒</span>
+        <span>Compras</span>
+      </button>
+      <button type="button" data-nav="scanner" class="bottom-nav-btn">
+        <span class="text-xl leading-none" aria-hidden="true">📷</span>
+        <span>Scanner</span>
+      </button>
+      <button type="button" data-nav="history" class="bottom-nav-btn">
+        <span class="text-xl leading-none" aria-hidden="true">📊</span>
+        <span>Histórico</span>
+      </button>
+      <button type="button" data-nav="settings" class="bottom-nav-btn">
+        <span class="text-xl leading-none" aria-hidden="true">⚙️</span>
+        <span>Ajustes</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL 1: ADICIONAR / EDITAR / CONFIRMAR PRODUTO ==================== -->
+  <div id="modal-item" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="modal-item-title">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="modal-item-title" class="font-display font-extrabold text-lg text-primary">Adicionar Produto</h2>
+        <button type="button" data-close-modal="modal-item" class="touch-btn btn-ghost p-0 text-xl" aria-label="Fechar">✕</button>
+      </div>
+
+      <form id="item-form" class="space-y-3">
+        <input type="hidden" id="item-id" />
+        <input type="hidden" id="item-mode" value="cart" />
+        <input type="hidden" id="item-estimated-price" value="" />
+
+        <!-- Destination toggle (only when creating new) -->
+        <div id="item-target-wrap" class="grid grid-cols-2 gap-2">
+          <button type="button" data-item-target="cart" class="item-target-btn touch-btn btn-primary text-xs">🛒 Meu Carrinho</button>
+          <button type="button" data-item-target="list" class="item-target-btn touch-btn btn-secondary text-xs">📝 Minha Lista</button>
+        </div>
+
+        <!-- Product Name -->
+        <div>
+          <label for="item-name" class="block text-xs font-bold text-secondary mb-1">Nome do produto *</label>
+          <input type="text" id="item-name" class="field-input" placeholder="Ex.: Arroz Tipo 1 5kg" required autocomplete="off" />
+        </div>
+
+        <!-- Historical Price Hint / Live Comparison Banner -->
+        <div id="item-history-hint" class="hidden-view p-2.5 rounded-xl text-xs flex items-center justify-between gap-2" style="background: var(--bg-subtle)"></div>
+
+        <!-- Price & Pending Toggle -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="item-price" class="block text-xs font-bold text-secondary mb-1">Preço unitário (R$)</label>
+            <input type="text" id="item-price" inputmode="decimal" class="field-input tabular-nums font-bold" placeholder="0,00 (ou vazio)" autocomplete="off" />
+          </div>
+          <div>
+            <label for="item-qty" class="block text-xs font-bold text-secondary mb-1">Quantidade</label>
+            <div class="flex gap-1.5">
+              <input type="text" id="item-qty" inputmode="decimal" class="field-input tabular-nums font-bold flex-1" value="1" required />
+              <select id="item-unit" class="field-input w-20 px-2 font-semibold" aria-label="Unidade"></select>
+            </div>
+          </div>
+        </div>
+
+        <label id="item-pending-wrap" class="flex items-center gap-2.5 p-2.5 rounded-xl cursor-pointer" style="background: var(--warning-soft)">
+          <input type="checkbox" id="item-price-pending" class="w-5 h-5 accent-amber-600 cursor-pointer shrink-0" />
+          <div class="text-xs leading-tight">
+            <span class="font-bold text-primary block">Produto sem preço na prateleira</span>
+            <span class="text-secondary">Destaca como "Preço Pendente" para revisar no leitor depois</span>
+          </div>
+        </label>
+
+        <!-- Category -->
+        <div>
+          <label for="item-category" class="block text-xs font-bold text-secondary mb-1">Categoria</label>
+          <select id="item-category" class="field-input font-semibold"></select>
+        </div>
+
+        <!-- Optional EAN-13 -->
+        <div>
+          <label for="item-ean" class="block text-xs font-bold text-secondary mb-1">Código de barras EAN-13 (opcional)</label>
+          <div class="flex gap-2">
+            <input type="text" id="item-ean" inputmode="numeric" class="field-input flex-1 tabular-nums text-xs" placeholder="Ex.: 7891025101604" />
+            <button type="button" id="btn-modal-lookup-ean" class="touch-btn btn-secondary px-3 text-xs shrink-0">
+              🔎 Buscar
+            </button>
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="button" data-close-modal="modal-item" class="touch-btn btn-secondary px-4">Cancelar</button>
+          <button type="submit" id="btn-save-item" class="touch-btn btn-primary flex-1">Salvar Produto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: MODO REVISÃO NO LEITOR DE PREÇOS ==================== -->
+  <div id="modal-price-check" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="price-check-title">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="flex items-center justify-between mb-2">
+        <div>
+          <span class="badge-pending mb-1">Modo Leitor de Preços</span>
+          <h2 id="price-check-title" class="font-display font-extrabold text-lg text-primary">Revisar Itens Pendentes</h2>
+        </div>
+        <button type="button" data-close-modal="modal-price-check" class="touch-btn btn-ghost p-0 text-xl" aria-label="Fechar">✕</button>
+      </div>
+
+      <div class="mb-4">
+        <div class="flex items-center justify-between text-xs font-semibold text-muted mb-1">
+          <span id="price-check-counter">Item 1 de 1</span>
+          <span id="price-check-remaining"></span>
+        </div>
+        <div class="w-full h-2 rounded-full overflow-hidden" style="background: var(--bg-subtle)">
+          <div id="price-check-bar" class="h-full rounded-full transition-all" style="width:0%; background: var(--warning)"></div>
+        </div>
+      </div>
+
+      <div class="surface-subtle p-4 mb-4 space-y-1.5 border" style="border-color: var(--border-color)">
+        <div id="pc-item-cat" class="text-xs font-semibold text-muted"></div>
+        <div id="pc-item-name" class="font-display font-extrabold text-xl text-primary leading-tight"></div>
+        <div id="pc-item-meta" class="text-xs text-secondary tabular-nums"></div>
+        <div id="pc-item-history" class="text-xs font-semibold text-accent pt-1"></div>
+      </div>
+
+      <form id="price-check-form" class="space-y-3">
+        <div>
+          <label for="pc-price-input" class="block text-xs font-bold text-secondary mb-1">Digite o valor mostrado no leitor (R$)</label>
+          <input type="text" id="pc-price-input" inputmode="decimal" autocomplete="off"
+            class="field-input text-2xl font-extrabold tabular-nums text-center py-3"
+            placeholder="0,00" />
+        </div>
+
+        <div class="flex gap-2">
+          <button type="button" id="btn-pc-skip" class="touch-btn btn-secondary px-4">Pular</button>
+          <button type="submit" id="btn-pc-save-next" class="touch-btn btn-primary flex-1 text-base">
+            Salvar e Próximo →
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: ESTABELECIMENTO & ORÇAMENTO ==================== -->
+  <div id="modal-store-budget" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="store-budget-title">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="store-budget-title" class="font-display font-extrabold text-lg text-primary">Estabelecimento e Orçamento</h2>
+        <button type="button" data-close-modal="modal-store-budget" class="touch-btn btn-ghost p-0 text-xl" aria-label="Fechar">✕</button>
+      </div>
+
+      <form id="store-budget-form" class="space-y-3.5">
+        <div>
+          <label for="input-store-name" class="block text-xs font-bold text-secondary mb-1">Nome do supermercado / loja</label>
+          <input type="text" id="input-store-name" class="field-input" placeholder="Ex.: Atacadão, Carrefour, Assaí..." />
+          <div id="known-stores-chips" class="flex flex-wrap gap-1.5 mt-2"></div>
+        </div>
+
+        <div>
+          <label for="input-budget" class="block text-xs font-bold text-secondary mb-1">Orçamento máximo da compra (R$)</label>
+          <input type="text" id="input-budget" inputmode="decimal" class="field-input tabular-nums font-bold text-lg" placeholder="Ex.: 350,00 (0 = sem limite)" />
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" data-close-modal="modal-store-budget" class="touch-btn btn-secondary px-4">Cancelar</button>
+          <button type="submit" class="touch-btn btn-primary flex-1">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: EXPORTAR (WHATSAPP, TEXTO E PDF) ==================== -->
+  <div id="modal-export" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="export-title">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="export-title" class="font-display font-extrabold text-lg text-primary">Exportar e Compartilhar</h2>
+        <button type="button" data-close-modal="modal-export" class="touch-btn btn-ghost p-0 text-xl" aria-label="Fechar">✕</button>
+      </div>
+
+      <div class="space-y-2.5">
+        <button type="button" id="btn-export-pdf" class="touch-btn btn-primary w-full justify-between px-4">
+          <span>📄 Baixar Balanço em PDF</span>
+          <span class="text-xs opacity-85">jsPDF</span>
+        </button>
+
+        <div class="pt-2 border-t space-y-2" style="border-color: var(--border-color)">
+          <div class="text-xs font-bold text-muted uppercase">Compartilhar Lista / Carrinho</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btn-export-wa-list" class="touch-btn btn-secondary text-xs">
+              💬 Lista p/ WhatsApp
+            </button>
+            <button type="button" id="btn-export-wa-cart" class="touch-btn btn-secondary text-xs">
+              🛒 Carrinho p/ WhatsApp
+            </button>
+            <button type="button" id="btn-export-copy" class="touch-btn btn-secondary text-xs">
+              📋 Copiar Texto
+            </button>
+            <button type="button" id="btn-export-txt" class="touch-btn btn-secondary text-xs">
+              ⬇️ Baixar .TXT
+            </button>
+          </div>
+          <button type="button" id="btn-export-native-share" class="touch-btn btn-secondary w-full text-xs">
+            📤 Compartilhar pelo Celular
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 5: CONFIRMAÇÃO SEGURA ==================== -->
+  <div id="modal-confirm" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <h2 id="confirm-title" class="font-display font-extrabold text-lg text-primary">Confirmar ação</h2>
+      <p id="confirm-message" class="text-sm text-secondary mt-1.5 leading-relaxed"></p>
+      <div id="confirm-extra" class="mt-3"></div>
+      <div class="flex flex-col sm:flex-row gap-2 mt-5">
+        <button type="button" id="btn-confirm-cancel" class="touch-btn btn-secondary flex-1">Cancelar</button>
+        <button type="button" id="btn-confirm-alt" class="touch-btn btn-secondary flex-1 hidden-view"></button>
+        <button type="button" id="btn-confirm-ok" class="touch-btn btn-primary flex-1">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Modular Application Entrypoint -->
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
