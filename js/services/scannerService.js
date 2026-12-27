@@ -28,10 +28,14 @@ function loadHtml5Qrcode() {
   return qrLibPromise;
 }
 
-export async function startCodeScanner(elementId, { mode = 'barcode', onSuccess, onError } = {}) {
+export async function startCodeScanner(elementId, { mode = 'barcode', onSuccess } = {}) {
   await stopCodeScanner();
   const Html5Qrcode = await loadHtml5Qrcode();
-  const scanner = new Html5Qrcode(elementId);
+  // Enable native BarcodeDetector when browser supports it (much faster/more accurate on Android Chrome)
+  const scanner = new Html5Qrcode(elementId, {
+    experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+    verbose: false,
+  });
   activeScanner = scanner;
 
   const formats = window.Html5QrcodeSupportedFormats
@@ -46,13 +50,21 @@ export async function startCodeScanner(elementId, { mode = 'barcode', onSuccess,
           window.Html5QrcodeSupportedFormats.UPC_A,
           window.Html5QrcodeSupportedFormats.UPC_E,
           window.Html5QrcodeSupportedFormats.CODE_128,
-          window.Html5QrcodeSupportedFormats.QR_CODE,
         ]
     : undefined;
 
   const config = {
-    fps: 10,
-    qrbox: mode === 'nfce' ? { width: 240, height: 240 } : { width: 270, height: 130 },
+    fps: 12,
+    qrbox: (viewfinderWidth, viewfinderHeight) => {
+      if (mode === 'nfce') {
+        const size = Math.min(250, Math.round(Math.min(viewfinderWidth, viewfinderHeight) * 0.72));
+        return { width: size, height: size };
+      }
+      return {
+        width: Math.min(300, Math.round(viewfinderWidth * 0.86)),
+        height: Math.min(130, Math.round(viewfinderHeight * 0.44)),
+      };
+    },
     aspectRatio: 1.333,
     formatsToSupport: formats,
   };
@@ -74,7 +86,10 @@ export async function startCodeScanner(elementId, { mode = 'barcode', onSuccess,
 export async function scanCodeFromFile(elementId, file) {
   await stopCodeScanner();
   const Html5Qrcode = await loadHtml5Qrcode();
-  const scanner = new Html5Qrcode(elementId);
+  const scanner = new Html5Qrcode(elementId, {
+    experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+    verbose: false,
+  });
   try {
     const result = await scanner.scanFile(file, true);
     return result;
@@ -106,60 +121,69 @@ export async function stopCodeScanner() {
 }
 
 /**
- * Queries Open Food Facts API (CORS-enabled, free, no API key) by EAN-13/EAN-8 barcode.
+ * Queries Open Food Facts Brazil first (better PT-BR product names for Brazilian groceries),
+ * falling back to world.openfoodfacts.org.
  */
 export async function lookupOpenFoodFacts(ean) {
   const clean = String(ean || '').replace(/\D/g, '');
   if (clean.length < 8 || clean.length > 14) return null;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6500);
+  const fields = 'product_name,product_name_pt,generic_name_pt,brands,quantity,categories_tags,categories';
+  const endpoints = [
+    `https://br.openfoodfacts.org/api/v2/product/${encodeURIComponent(clean)}.json?fields=${fields}`,
+    `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(clean)}.json?fields=${fields}`,
+  ];
 
-  try {
-    const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(clean)}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags,categories`;
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (!data || data.status !== 1 || !data.product) return null;
+  for (const url of endpoints) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5500);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (!data || data.status !== 1 || !data.product) continue;
 
-    const p = data.product;
-    const baseName = (p.product_name_pt || p.product_name || '').trim();
-    const brand = (p.brands || '').split(',')[0].trim();
-    const qty = (p.quantity || '').trim();
+      const p = data.product;
+      const baseName = (p.product_name_pt || p.product_name || p.generic_name_pt || '').trim();
+      const brand = (p.brands || '').split(',')[0].trim();
+      const qty = (p.quantity || '').trim();
 
-    if (!baseName) return null;
+      if (!baseName) continue;
 
-    const parts = [baseName];
-    if (brand && !baseName.toLowerCase().includes(brand.toLowerCase())) {
-      parts.push(brand);
+      const parts = [baseName];
+      if (brand && !baseName.toLowerCase().includes(brand.toLowerCase())) {
+        parts.push(brand);
+      }
+      if (qty && !baseName.toLowerCase().includes(qty.toLowerCase())) {
+        parts.push(qty);
+      }
+
+      const fullName = parts.join(' ').replace(/\s+/g, ' ').trim();
+      const catSource = `${fullName} ${p.categories || ''} ${(p.categories_tags || []).join(' ')}`;
+      const category = mapOpenFoodFactsCategory(catSource);
+
+      return {
+        ean: clean,
+        name: fullName,
+        brand,
+        quantityLabel: qty,
+        category,
+        source: 'Open Food Facts',
+      };
+    } catch {
+      // try next endpoint
+    } finally {
+      clearTimeout(timer);
     }
-    if (qty && !baseName.toLowerCase().includes(qty.toLowerCase())) {
-      parts.push(qty);
-    }
-
-    const fullName = parts.join(' ').replace(/\s+/g, ' ').trim();
-    const catSource = `${fullName} ${p.categories || ''} ${(p.categories_tags || []).join(' ')}`;
-    const category = mapOpenFoodFactsCategory(catSource);
-
-    return {
-      ean: clean,
-      name: fullName,
-      brand,
-      quantityLabel: qty,
-      category,
-      source: 'Open Food Facts',
-    };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
   }
+
+  return null;
 }
 
 function mapOpenFoodFactsCategory(text = '') {
   const lower = text.toLowerCase();
   if (/beverages|drinks|juices|sodas|waters|beers|wines/.test(lower)) return 'bebidas';
-  if (/dairies|milks|cheeses|yogurts|butters/.test(lower)) return 'laticinios';
+  if (/dairies|milks|cheeses|yogurts|butters|manteiga/.test(lower)) return 'laticinios';
   if (/meats|poultries|beef|chicken|fish|seafood/.test(lower)) return 'acougue';
   if (/fruits|vegetables|produce/.test(lower)) return 'hortifruti';
   if (/breads|bakeries|biscuits|cakes|pastries/.test(lower)) return 'padaria';
@@ -170,11 +194,16 @@ function mapOpenFoodFactsCategory(text = '') {
 }
 
 /**
- * Parses an NFC-e / NF-e QR Code URL or raw 44-digit access key.
- * Extracts state UF, emission date, CNPJ, model, number, optional total value,
- * and resolves the official state SEFAZ verification URL.
+ * Sample structurally valid NFC-e QR URL for users who want to test the
+ * NFC-e extraction and SEFAZ verification flow without a physical receipt.
  */
-export function parseNFCePayload(rawInput = '') {
+export const SAMPLE_NFCE_PAYLOAD =
+  'https://www.nfce.fazenda.sp.gov.br/NFCeConsultaPublica/Paginas/ConsultaQRCode.aspx?p=35261212345678000199650010000482191000482193|2|1|1|DEMO1234567890&vNF=142.85';
+
+/**
+ * Parses an NFC-e / NF-e QR Code URL or raw 44-digit access key.
+ */
+export function parseNFCePayload(rawInput = '', { isDemo = false } = {}) {
   const raw = String(rawInput || '').trim();
   if (!raw) return null;
 
@@ -191,7 +220,6 @@ export function parseNFCePayload(rawInput = '') {
       const vNFParam = parsedUrl.searchParams.get('vNF');
       if (vNFParam) totalFromQR = parsePrice(vNFParam);
 
-      // QR Code v2 format: p=44DIGITS|2|1|1|HASH
       const candidate = pParam.split('|')[0] || chParam;
       const digitsFromParam = candidate.replace(/\D/g, '');
       if (digitsFromParam.length >= 44) {
@@ -225,10 +253,9 @@ export function parseNFCePayload(rawInput = '') {
     url: 'https://www.nfe.fazenda.gov.br/portal/consultaRecaptcha.aspx',
   };
 
-  // Validate if scannedUrl is an authentic government SEFAZ URL
   let verifyUrl = portal.url;
   let isDirectQRUrl = false;
-  if (scannedUrl) {
+  if (scannedUrl && !isDemo) {
     try {
       const u = new URL(scannedUrl);
       if (/\.(gov\.br|sefaz|fazenda|sefa|sefin|sef)\b/i.test(u.hostname)) {
@@ -253,6 +280,7 @@ export function parseNFCePayload(rawInput = '') {
     verifyUrl,
     portalUrl: portal.url,
     isDirectQRUrl,
+    isDemo,
     scannedAt: new Date().toISOString(),
   };
 }

@@ -21,11 +21,13 @@ import {
 } from './services/historyAnalytics.js';
 import {
   captureFrameForOCR,
+  prepareFileForOCR,
   recognizeShelfLabel,
   startCameraStream,
   stopCameraStream,
 } from './services/ocrService.js';
 import {
+  SAMPLE_NFCE_PAYLOAD,
   lookupOpenFoodFacts,
   parseNFCePayload,
   scanCodeFromFile,
@@ -586,6 +588,7 @@ function openItemModal({
   ean = '',
   listItemId = '',
   title = '',
+  ocrMeta = null,
 } = {}) {
   const isEditing = Boolean(id);
   document.getElementById('modal-item-title').textContent =
@@ -599,6 +602,8 @@ function openItemModal({
   const targetWrap = document.getElementById('item-target-wrap');
   targetWrap?.classList.toggle('hidden-view', isEditing);
   syncModalTargetUI(mode);
+
+  renderOCRReviewBox(ocrMeta);
 
   document.getElementById('item-name').value = name || '';
   document.getElementById('item-price').value = pricePending ? '' : formatInputPrice(price);
@@ -617,6 +622,72 @@ function openItemModal({
     const focusEl = name ? document.getElementById('item-price') : document.getElementById('item-name');
     focusEl?.focus();
   }, 80);
+}
+
+function renderOCRReviewBox(ocrMeta) {
+  const box = document.getElementById('ocr-review-box');
+  if (!box) return;
+  if (!ocrMeta) {
+    box.classList.add('hidden-view');
+    box.innerHTML = '';
+    return;
+  }
+
+  const { previewDataUrl = '', candidates = [], lowQuality = false } = ocrMeta;
+  const imgHtml = previewDataUrl
+    ? `<img src="${previewDataUrl}" alt="Recorte capturado" class="w-full max-h-28 object-contain rounded-xl bg-black/80" />`
+    : '';
+
+  const chipsHtml = candidates.length
+    ? `
+      <div>
+        <div class="text-[11px] font-bold text-muted mb-1">Sugestões lidas (toque para preencher):</div>
+        <div class="flex flex-wrap gap-1.5">
+          ${candidates
+            .map(
+              (c) =>
+                `<button type="button" data-ocr-pick="${escapeHTML(c)}" class="chip-pill text-[11px]" style="min-height:32px; padding:0 10px">${escapeHTML(c)}</button>`
+            )
+            .join('')}
+        </div>
+      </div>
+    `
+    : '';
+
+  const lowQualityHtml =
+    lowQuality || !candidates.length
+      ? `
+      <div class="flex items-start justify-between gap-2 text-xs text-secondary">
+        <div class="leading-snug">
+          <strong class="text-primary">Texto pouco nítido</strong> (logotipo ou reflexo na embalagem). Digite o nome ou escaneie o código de barras do produto.
+        </div>
+        <button type="button" id="btn-modal-switch-barcode" class="touch-btn btn-secondary text-[11px] px-2.5 shrink-0" style="min-height:34px">
+          ${icon('barcode', { size: 14 })}<span>Ler Barras</span>
+        </button>
+      </div>
+    `
+      : '';
+
+  box.classList.remove('hidden-view');
+  box.innerHTML = `${imgHtml}${chipsHtml}${lowQualityHtml}`;
+
+  box.querySelectorAll('[data-ocr-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.ocrPick;
+      document.getElementById('item-name').value = val;
+      const inferred = inferCategoryFromText(val);
+      if (inferred !== 'outros') {
+        document.getElementById('item-category').value = inferred;
+      }
+      updateModalHistoryHint();
+    });
+  });
+
+  box.querySelector('#btn-modal-switch-barcode')?.addEventListener('click', () => {
+    closeModal('modal-item');
+    switchNav('scanner');
+    switchScannerMode('barcode');
+  });
 }
 
 function syncModalTargetUI(mode) {
@@ -1058,6 +1129,14 @@ async function runOCRProcess(imageSource) {
     });
 
     stopAllCameraTools();
+
+    // If a barcode was automatically detected in the frame, look it up immediately!
+    if (result.detectedEan) {
+      showToast(`Código de barras ${result.detectedEan} detectado automaticamente!`, { type: 'success' });
+      await handleEANLookupAndOpenModal(result.detectedEan);
+      return;
+    }
+
     const lastHist = result.name ? findLastHistoricalPrice(state.history, { name: result.name }) : null;
 
     openItemModal({
@@ -1068,12 +1147,19 @@ async function runOCRProcess(imageSource) {
       estimatedPrice: lastHist?.price ?? null,
       category: result.category || 'outros',
       title: 'Confirmar Leitura OCR',
+      ocrMeta: {
+        previewDataUrl: result.previewDataUrl || '',
+        candidates: result.candidates || [],
+        lowQuality: Boolean(result.lowQuality || !result.name),
+      },
     });
 
-    if (result.name || result.price !== null) {
-      showToast('Etiqueta lida! Revise os dados antes de adicionar.', { type: 'success' });
+    if (result.name && result.price !== null) {
+      showToast('Etiqueta lida! Revise o nome e o preço antes de salvar.', { type: 'success' });
+    } else if (result.name || result.price !== null) {
+      showToast('Leitura parcial concluída. Confira ou ajuste os dados.', { type: 'info' });
     } else {
-      showToast('Texto pouco nítido. Preencha ou ajuste manualmente.', { type: 'warning' });
+      showToast('Texto não reconhecido com segurança. Digite o nome ou use o leitor de código de barras.', { type: 'warning', duration: 4200 });
     }
   } catch (err) {
     showToast(err.message || 'Falha ao processar OCR.', { type: 'error' });
@@ -1089,7 +1175,7 @@ async function handleEANLookupAndOpenModal(rawCode) {
     return;
   }
 
-  showToast('Consultando histórico e Open Food Facts...', { type: 'info', duration: 2200 });
+  showToast('Consultando histórico e Open Food Facts Brasil...', { type: 'info', duration: 2200 });
 
   const [histMatch, offMatch] = await Promise.all([
     Promise.resolve(findLastHistoricalPrice(state.history, { ean: cleanEan })),
@@ -1118,34 +1204,39 @@ async function handleEANLookupAndOpenModal(rawCode) {
   } else if (histMatch) {
     showToast(`Encontrado no seu histórico! Último preço: ${formatBRL(histMatch.price)}.`, { type: 'success', duration: 3800 });
   } else {
-    showToast('EAN registrado. Produto não encontrado no Open Food Facts; digite o nome.', { type: 'info', duration: 3600 });
+    showToast(`EAN ${cleanEan} lido, mas não cadastrado no Open Food Facts; digite o nome.`, { type: 'info', duration: 3800 });
   }
 }
 
-function handleNFCeInput(rawPayload) {
-  const parsed = parseNFCePayload(rawPayload);
+function handleNFCeInput(rawPayload, { isDemo = false } = {}) {
+  const parsed = parseNFCePayload(rawPayload, { isDemo });
   if (!parsed) {
     showToast('Não foi possível extrair uma chave de acesso de 44 dígitos válida.', { type: 'error' });
     return;
   }
 
-  const existsIdx = state.nfceReceipts.findIndex((r) => r.accessKey === parsed.accessKey);
-  if (existsIdx !== -1) state.nfceReceipts.splice(existsIdx, 1);
-  state.nfceReceipts.unshift(parsed);
-  if (state.nfceReceipts.length > 30) state.nfceReceipts.pop();
-  commitState({ skipRender: true });
+  if (!isDemo) {
+    const existsIdx = state.nfceReceipts.findIndex((r) => r.accessKey === parsed.accessKey);
+    if (existsIdx !== -1) state.nfceReceipts.splice(existsIdx, 1);
+    state.nfceReceipts.unshift(parsed);
+    if (state.nfceReceipts.length > 30) state.nfceReceipts.pop();
+    commitState({ skipRender: true });
+  }
 
   const box = document.getElementById('nfce-result-box');
   if (box) {
     box.classList.remove('hidden-view');
     box.innerHTML = `
       <div class="p-4 rounded-2xl border-2 space-y-2.5" style="border-color: var(--accent); background: var(--accent-soft)">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
           <span class="inline-flex items-center gap-1.5 font-display font-extrabold text-sm text-primary">
             ${icon('check-circle', { size: 16 })}
-            <span>Chave NFC-e Extraída</span>
+            <span>${isDemo ? 'NFC-e de Exemplo (Teste)' : 'Chave NFC-e Extraída'}</span>
           </span>
-          <span class="badge-bought">${escapeHTML(parsed.uf)} • ${escapeHTML(parsed.modelo)}</span>
+          <div class="flex items-center gap-1.5">
+            ${isDemo ? `<span class="badge-pending">Modo Teste</span>` : ''}
+            <span class="badge-bought">${escapeHTML(parsed.uf)} • ${escapeHTML(parsed.modelo)}</span>
+          </div>
         </div>
         <div class="text-xs text-primary space-y-1">
           <div><strong>Estado:</strong> ${escapeHTML(parsed.stateName)}</div>
@@ -1160,7 +1251,7 @@ function handleNFCeInput(rawPayload) {
           <a href="${escapeHTML(parsed.verifyUrl)}" target="_blank" rel="noopener noreferrer"
              class="touch-btn btn-primary text-xs flex-1 no-underline">
             ${icon('shield-check', { size: 15 })}
-            <span>Verificar Autenticidade na SEFAZ (${escapeHTML(parsed.uf)})</span>
+            <span>${isDemo ? `Abrir Portal SEFAZ (${escapeHTML(parsed.uf)})` : `Verificar Autenticidade na SEFAZ (${escapeHTML(parsed.uf)})`}</span>
           </a>
           <button type="button" data-action="copy-nfce-key" data-key="${escapeHTML(parsed.accessKey)}"
             class="touch-btn btn-secondary text-xs px-3">
@@ -1169,14 +1260,23 @@ function handleNFCeInput(rawPayload) {
           </button>
         </div>
         <p class="text-[11px] text-secondary">
-          Abre o portal oficial da SEFAZ-${escapeHTML(parsed.uf)} em nova aba para validação autêntica sem bloqueio de CORS.
+          ${
+            isDemo
+              ? 'Demonstração com chave fictícia estruturalmente válida. Ao escanear uma nota real, o botão abre diretamente a consulta pública da sua compra na SEFAZ estadual.'
+              : `Abre o portal oficial da SEFAZ-${escapeHTML(parsed.uf)} em nova aba para validação autêntica sem bloqueio de CORS.`
+          }
         </p>
       </div>
     `;
   }
 
   renderNfceHistory(document.getElementById('nfce-history-list'), state.nfceReceipts);
-  showToast(`Chave NFC-e (${parsed.uf}) lida com sucesso!`, { type: 'success' });
+  showToast(
+    isDemo
+      ? 'NFC-e de exemplo decodificada! Veja como os dados da nota aparecem.'
+      : `Chave NFC-e (${parsed.uf}) lida com sucesso!`,
+    { type: 'success' }
+  );
 }
 
 // =========================================================
@@ -1420,15 +1520,26 @@ function bindEvents() {
     btn.addEventListener('click', () => switchScannerMode(btn.dataset.scannerMode));
   });
 
+  document.getElementById('btn-ocr-to-barcode')?.addEventListener('click', () => {
+    switchScannerMode('barcode');
+  });
+
   document.getElementById('btn-ocr-start')?.addEventListener('click', handleStartOCRCamera);
   document.getElementById('btn-ocr-stop')?.addEventListener('click', stopAllCameraTools);
   document.getElementById('btn-ocr-capture')?.addEventListener('click', () => {
-    const canvas = captureFrameForOCR(document.getElementById('ocr-video'));
-    runOCRProcess(canvas);
+    const capture = captureFrameForOCR(document.getElementById('ocr-video'));
+    runOCRProcess(capture);
   });
-  document.getElementById('ocr-file-input')?.addEventListener('change', (e) => {
+  document.getElementById('ocr-file-input')?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
-    if (file) runOCRProcess(file);
+    if (file) {
+      try {
+        const prepared = await prepareFileForOCR(file);
+        await runOCRProcess(prepared);
+      } catch (err) {
+        showToast(err.message || 'Erro ao preparar imagem.', { type: 'error' });
+      }
+    }
     e.target.value = '';
   });
 
@@ -1502,6 +1613,9 @@ function bindEvents() {
     const val = document.getElementById('manual-nfce-input').value.trim();
     handleNFCeInput(val);
     document.getElementById('manual-nfce-input').value = '';
+  });
+  document.getElementById('btn-demo-nfce')?.addEventListener('click', () => {
+    handleNFCeInput(SAMPLE_NFCE_PAYLOAD, { isDemo: true });
   });
 
   // Settings: Theme, Accent & Contrast

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cestasmart-v2';
+const CACHE_NAME = 'cestasmart-v3';
 
 const APP_SHELL = [
   './',

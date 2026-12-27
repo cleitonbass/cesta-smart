@@ -150,6 +150,16 @@
 
           <!-- Panel A: OCR Shelf Tag -->
           <div id="panel-ocr" class="space-y-3">
+            <div class="surface-subtle p-2.5 flex items-center justify-between gap-2 text-[11px] text-secondary border" style="border-color: var(--border-color)">
+              <div class="leading-snug">
+                <strong class="text-primary">Dica:</strong> OCR funciona melhor em <strong>etiquetas de preço</strong> da prateleira. Para embalagens (ex.: manteiga), use o código de barras.
+              </div>
+              <button type="button" id="btn-ocr-to-barcode" class="touch-btn btn-secondary text-[11px] px-2.5 shrink-0" style="min-height:34px">
+                <span data-icon="barcode" data-size="14"></span>
+                <span>Barras</span>
+              </button>
+            </div>
+
             <div class="ocr-viewfinder-wrap">
               <video id="ocr-video" class="w-full h-full object-cover" playsinline muted></video>
               <div class="ocr-viewfinder-frame"></div>
@@ -217,7 +227,7 @@
               <button type="submit" class="touch-btn btn-secondary px-4 text-xs shrink-0">Buscar</button>
             </form>
             <p class="text-[11px] text-muted">
-              Consulta automaticamente seu histórico local (sugerindo o último preço pago) e a base aberta Open Food Facts para preencher o nome do produto.
+              Consulta automaticamente seu histórico local (sugerindo o último preço pago) e a base aberta Open Food Facts Brasil para preencher o nome do produto.
             </p>
           </div>
 
@@ -250,6 +260,11 @@
                 <span>Extrair Chave e Validar na SEFAZ</span>
               </button>
             </form>
+
+            <button type="button" id="btn-demo-nfce" class="touch-btn btn-ghost w-full text-xs border" style="border-color: var(--border-color)">
+              <span data-icon="sparkles" data-size="15"></span>
+              <span>Sem nota agora? Testar com NFC-e de exemplo</span>
+            </button>
 
             <div id="nfce-result-box" class="hidden-view"></div>
 
@@ -429,6 +444,8 @@
             <span>Minha Lista</span>
           </button>
         </div>
+
+        <div id="ocr-review-box" class="hidden-view space-y-2 p-3 rounded-2xl border" style="background: var(--bg-subtle); border-color: var(--border-color)"></div>
 
         <div>
           <label for="item-name" class="block text-xs font-bold text-secondary mb-1">Nome do produto *</label>
