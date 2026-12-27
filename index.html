@@ -2,9 +2,10 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="description" content="CestaSmart — Assistente inteligente mobile-first para compras de supermercado com OCR de etiquetas, leitor de código de barras, revisão de preços pendentes, NFC-e, orçamento e histórico." />
   <meta name="theme-color" content="#059669" id="meta-theme-color" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="CestaSmart" />
@@ -45,7 +46,7 @@
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
   <div class="app-shell">
-    <!-- Sticky Header -->
+    <!-- Rigid Top Header -->
     <header class="app-header px-4 py-3">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -53,59 +54,61 @@
           <div class="min-w-0">
             <h1 class="font-display font-extrabold text-lg leading-none text-primary truncate">CestaSmart</h1>
             <p id="header-sync-status" class="text-[11px] text-muted font-medium truncate mt-0.5">
-              Salvo localmente • Offline pronto
+              Salvo localmente • Modo offline
             </p>
           </div>
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" id="btn-install-pwa" class="touch-btn btn-secondary text-xs px-3 hidden-view" title="Instalar aplicativo">
-            📲 Instalar
+          <button type="button" id="btn-install-pwa" class="touch-btn btn-secondary text-xs px-3" title="Instalar aplicativo no celular">
+            <span data-icon="download" data-size="16"></span>
+            <span>Instalar</span>
           </button>
           <button type="button" id="btn-header-theme" class="touch-btn btn-secondary p-0" aria-label="Alternar tema claro/escuro" title="Alternar tema">
-            <span id="header-theme-icon" class="text-lg">🌙</span>
+            <span id="header-theme-icon" class="inline-flex items-center justify-center"></span>
           </button>
         </div>
       </div>
     </header>
 
-    <!-- Main Content Views -->
-    <main class="px-3.5 pt-3.5 space-y-3.5">
+    <!-- Dedicated Firm Vertical Scroll Area -->
+    <main id="app-scroll-area" class="app-scroll-area px-3.5 pt-3.5 space-y-3.5">
       <!-- ==================== VIEW 1: COMPRAS (LISTA & CARRINHO) ==================== -->
       <section id="view-shop" class="space-y-3.5" aria-label="Lista e Carrinho de Compras">
         <!-- Store & Budget Card -->
         <div id="budget-summary-card"></div>
 
-        <!-- Pending Prices Quick Shortcut Banner (Cart only when pending > 0) -->
+        <!-- Pending Prices Quick Shortcut Banner -->
         <div id="pending-banner" class="hidden-view"></div>
 
         <!-- Quick Switch: Minha Lista vs Meu Carrinho -->
         <div class="segmented-control" role="tablist" aria-label="Alternar entre Lista e Carrinho">
           <button type="button" role="tab" id="subtab-list" class="segmented-tab" aria-selected="false">
-            <span>📝</span>
+            <span data-icon="clipboard-list" data-size="17"></span>
             <span>Minha Lista</span>
             <span id="badge-list-count" class="text-xs px-2 py-0.5 rounded-full tabular-nums" style="background:var(--bg-subtle)">0</span>
           </button>
           <button type="button" role="tab" id="subtab-cart" class="segmented-tab active" aria-selected="true">
-            <span>🛒</span>
+            <span data-icon="shopping-cart" data-size="17"></span>
             <span>Meu Carrinho</span>
             <span id="badge-cart-count" class="text-xs px-2 py-0.5 rounded-full tabular-nums" style="background:var(--accent-soft); color:var(--accent)">0</span>
           </button>
         </div>
 
-        <!-- Real-time Search + 1-Tap Sort + Quick Camera -->
+        <!-- Real-time Search + Quick Camera -->
         <div class="flex items-center gap-2">
           <div class="relative flex-1 min-w-0">
-            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" aria-hidden="true">🔍</span>
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" data-icon="search" data-size="17"></span>
             <input type="search" id="search-input" class="field-input pl-10 pr-3" placeholder="Buscar produto..." autocomplete="off" />
           </div>
           <button type="button" id="btn-quick-ocr" class="touch-btn btn-secondary px-3 shrink-0" title="Ler etiqueta com câmera (OCR)" aria-label="Ler etiqueta com câmera">
-            📷
+            <span data-icon="camera" data-size="19"></span>
           </button>
         </div>
 
+        <!-- Category Chips + 1-Tap Sort -->
         <div class="flex items-center justify-between gap-2">
-          <div id="category-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 flex-1"></div>
+          <div id="category-chips" class="chip-strip no-scrollbar flex-1 min-w-0"></div>
           <select id="sort-select" class="field-input w-auto text-xs font-semibold py-1 px-2.5 shrink-0" style="min-height:38px" aria-label="Ordenar produtos">
             <option value="recent">Recentes</option>
             <option value="pending-first">Pendentes 1º</option>
@@ -131,14 +134,17 @@
           </div>
 
           <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl" style="background: var(--bg-subtle)">
-            <button type="button" data-scanner-mode="ocr" class="scanner-mode-btn touch-btn text-xs rounded-xl btn-primary">
-              🏷️ Etiqueta OCR
+            <button type="button" data-scanner-mode="ocr" class="scanner-mode-btn touch-btn text-xs rounded-xl btn-primary px-1.5">
+              <span data-icon="tag" data-size="15"></span>
+              <span>Etiqueta</span>
             </button>
-            <button type="button" data-scanner-mode="barcode" class="scanner-mode-btn touch-btn text-xs rounded-xl btn-ghost">
-              📊 Cód. Barras
+            <button type="button" data-scanner-mode="barcode" class="scanner-mode-btn touch-btn text-xs rounded-xl btn-ghost px-1.5">
+              <span data-icon="barcode" data-size="15"></span>
+              <span>Barras</span>
             </button>
-            <button type="button" data-scanner-mode="nfce" class="scanner-mode-btn touch-btn text-xs rounded-xl btn-ghost">
-              🧾 NFC-e
+            <button type="button" data-scanner-mode="nfce" class="scanner-mode-btn touch-btn text-xs rounded-xl btn-ghost px-1.5">
+              <span data-icon="qr-code" data-size="15"></span>
+              <span>NFC-e</span>
             </button>
           </div>
 
@@ -148,7 +154,7 @@
               <video id="ocr-video" class="w-full h-full object-cover" playsinline muted></video>
               <div class="ocr-viewfinder-frame"></div>
               <div id="ocr-camera-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-white text-center p-4 bg-slate-900/85">
-                <span class="text-3xl mb-2">📷</span>
+                <span class="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center mb-2.5" data-icon="camera" data-size="24"></span>
                 <p class="text-sm font-semibold">Aponte para a etiqueta da prateleira</p>
                 <p class="text-xs text-slate-300 mt-1">Centralize o nome do produto e o preço dentro do quadro pontilhado.</p>
               </div>
@@ -166,13 +172,16 @@
 
             <div class="grid grid-cols-2 gap-2">
               <button type="button" id="btn-ocr-start" class="touch-btn btn-primary text-xs">
-                📷 Ativar Câmera
+                <span data-icon="camera" data-size="16"></span>
+                <span>Ativar Câmera</span>
               </button>
               <button type="button" id="btn-ocr-capture" class="touch-btn btn-primary text-xs hidden-view">
-                ✨ Ler Etiqueta
+                <span data-icon="sparkles" data-size="16"></span>
+                <span>Ler Etiqueta</span>
               </button>
               <label class="touch-btn btn-secondary text-xs cursor-pointer">
-                <span>🖼️ Foto da Galeria</span>
+                <span data-icon="image" data-size="16"></span>
+                <span>Foto da Galeria</span>
                 <input type="file" id="ocr-file-input" accept="image/*" capture="environment" class="hidden" />
               </label>
             </div>
@@ -184,18 +193,21 @@
           <!-- Panel B: Barcode EAN-13 + Open Food Facts -->
           <div id="panel-barcode" class="space-y-3 hidden-view">
             <div id="barcode-reader" class="rounded-2xl overflow-hidden bg-slate-900 min-h-[220px] flex items-center justify-center text-slate-300 text-xs p-4 text-center">
-              Toque em "Escanear Código de Barras" para abrir a câmera ou digite o EAN-13 abaixo.
+              Toque em "Escanear EAN-13" para abrir a câmera ou digite o código abaixo.
             </div>
 
             <div class="grid grid-cols-2 gap-2">
               <button type="button" id="btn-barcode-start" class="touch-btn btn-primary text-xs">
-                📷 Escanear EAN-13
+                <span data-icon="scan-line" data-size="16"></span>
+                <span>Escanear EAN-13</span>
               </button>
               <button type="button" id="btn-barcode-stop" class="touch-btn btn-danger-soft text-xs hidden-view">
-                ⏹ Parar Scanner
+                <span data-icon="square-stop" data-size="16"></span>
+                <span>Parar Scanner</span>
               </button>
               <label class="touch-btn btn-secondary text-xs cursor-pointer">
-                <span>🖼️ Ler de Foto</span>
+                <span data-icon="image" data-size="16"></span>
+                <span>Ler de Foto</span>
                 <input type="file" id="barcode-file-input" accept="image/*" class="hidden" />
               </label>
             </div>
@@ -217,13 +229,16 @@
 
             <div class="grid grid-cols-2 gap-2">
               <button type="button" id="btn-nfce-start" class="touch-btn btn-primary text-xs">
-                📷 Ler QR da NFC-e
+                <span data-icon="qr-code" data-size="16"></span>
+                <span>Ler QR da NFC-e</span>
               </button>
               <button type="button" id="btn-nfce-stop" class="touch-btn btn-danger-soft text-xs hidden-view">
-                ⏹ Parar Leitor
+                <span data-icon="square-stop" data-size="16"></span>
+                <span>Parar Leitor</span>
               </button>
               <label class="touch-btn btn-secondary text-xs cursor-pointer">
-                <span>🖼️ Foto do QR</span>
+                <span data-icon="image" data-size="16"></span>
+                <span>Foto do QR</span>
                 <input type="file" id="nfce-file-input" accept="image/*" class="hidden" />
               </label>
             </div>
@@ -231,7 +246,8 @@
             <form id="manual-nfce-form" class="space-y-2">
               <input type="text" id="manual-nfce-input" class="field-input text-xs" placeholder="Cole o link do QR Code ou a chave de acesso (44 dígitos)..." />
               <button type="submit" class="touch-btn btn-secondary w-full text-xs">
-                🔎 Extrair Chave e Validar na SEFAZ
+                <span data-icon="shield-check" data-size="16"></span>
+                <span>Extrair Chave e Validar na SEFAZ</span>
               </button>
             </form>
 
@@ -263,8 +279,27 @@
         </div>
       </section>
 
-      <!-- ==================== VIEW 4: AJUSTES, TEMAS & NUVEM ==================== -->
-      <section id="view-settings" class="space-y-3.5 hidden-view" aria-label="Configurações, Temas e Nuvem">
+      <!-- ==================== VIEW 4: AJUSTES, TEMAS, INSTALAÇÃO & BACKUP ==================== -->
+      <section id="view-settings" class="space-y-3.5 hidden-view" aria-label="Configurações, Temas, Instalação e Backup">
+        <!-- Install as App (Android & iPhone) -->
+        <div class="surface-card p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="font-display font-bold text-base text-primary">Instalar como Aplicativo</h2>
+              <p id="settings-install-desc" class="text-xs text-secondary mt-0.5">
+                Adicione o CestaSmart à tela inicial do seu Android ou iPhone para abrir em tela cheia e usar offline.
+              </p>
+            </div>
+            <span id="install-status-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" style="background: var(--accent-soft); color: var(--accent)">
+              PWA
+            </span>
+          </div>
+          <button type="button" id="btn-settings-install" class="touch-btn btn-primary w-full text-xs">
+            <span data-icon="smartphone" data-size="16"></span>
+            <span>Instalar no Celular (Android / iPhone)</span>
+          </button>
+        </div>
+
         <!-- Theme & Contrast -->
         <div class="surface-card p-4 space-y-4">
           <div>
@@ -273,9 +308,18 @@
           </div>
 
           <div class="grid grid-cols-3 gap-2">
-            <button type="button" data-theme-choice="light" class="theme-choice-btn touch-btn btn-secondary text-xs">☀️ Claro</button>
-            <button type="button" data-theme-choice="dark" class="theme-choice-btn touch-btn btn-secondary text-xs">🌙 Escuro</button>
-            <button type="button" data-theme-choice="system" class="theme-choice-btn touch-btn btn-secondary text-xs">📱 Auto</button>
+            <button type="button" data-theme-choice="light" class="theme-choice-btn touch-btn btn-secondary text-xs">
+              <span data-icon="sun" data-size="15"></span>
+              <span>Claro</span>
+            </button>
+            <button type="button" data-theme-choice="dark" class="theme-choice-btn touch-btn btn-secondary text-xs">
+              <span data-icon="moon" data-size="15"></span>
+              <span>Escuro</span>
+            </button>
+            <button type="button" data-theme-choice="system" class="theme-choice-btn touch-btn btn-secondary text-xs">
+              <span data-icon="smartphone" data-size="15"></span>
+              <span>Auto</span>
+            </button>
           </div>
 
           <div>
@@ -296,99 +340,64 @@
           </label>
         </div>
 
-        <!-- Google Account Sync (Optional Firebase) -->
+        <!-- Local Data & JSON Backup -->
         <div class="surface-card p-4 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h2 class="font-display font-bold text-base text-primary">Conta Google (Nuvem Opcional)</h2>
+              <h2 class="font-display font-bold text-base text-primary">Armazenamento Local e Backup JSON</h2>
               <p class="text-xs text-secondary mt-0.5">
-                Sincronize listas, carrinho e histórico via Firebase Auth + Firestore. O modo local funciona 100% sem login.
+                Seus dados ficam salvos automaticamente neste aparelho (IndexedDB + localStorage). Faça backup em arquivo JSON quando quiser.
               </p>
             </div>
-            <span id="cloud-status-pill" class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0" style="background: var(--bg-subtle); color: var(--text-secondary)">
-              Local
-            </span>
+            <span class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-accent-soft" data-icon="hard-drive" data-size="16"></span>
           </div>
 
-          <div id="cloud-user-info" class="hidden-view p-3 rounded-xl flex items-center justify-between gap-3" style="background: var(--bg-subtle)">
-            <div class="min-w-0">
-              <div id="cloud-user-name" class="font-bold text-sm text-primary truncate"></div>
-              <div id="cloud-user-email" class="text-xs text-muted truncate"></div>
-            </div>
-            <button type="button" id="btn-cloud-signout" class="touch-btn btn-danger-soft text-xs px-3 shrink-0">Sair</button>
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            <button type="button" id="btn-google-signin" class="touch-btn btn-primary text-xs flex-1">
-              ☁️ Entrar com Google
-            </button>
-            <button type="button" id="btn-cloud-sync-now" class="touch-btn btn-secondary text-xs hidden-view">
-              🔄 Sincronizar Agora
-            </button>
-          </div>
-
-          <details class="text-xs">
-            <summary class="cursor-pointer font-semibold text-accent py-1">
-              Configurar credenciais do Firebase (opcional)
-            </summary>
-            <form id="firebase-config-form" class="space-y-2 mt-2 pt-2 border-t" style="border-color: var(--border-color)">
-              <p class="text-muted leading-relaxed">
-                Cole o JSON do objeto <code>firebaseConfig</code> do Console Firebase (ou edite <code>js/config/firebase-config.js</code> no repositório).
-              </p>
-              <textarea id="firebase-config-json" rows="4" class="field-input font-mono text-xs" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
-              <div class="flex gap-2">
-                <button type="submit" class="touch-btn btn-primary text-xs flex-1">Salvar Credenciais</button>
-                <button type="button" id="btn-clear-firebase-cfg" class="touch-btn btn-secondary text-xs px-3">Limpar</button>
-              </div>
-            </form>
-          </details>
-        </div>
-
-        <!-- Local Data & Backup -->
-        <div class="surface-card p-4 space-y-2.5">
-          <h2 class="font-display font-bold text-base text-primary">Dados e Backup Local</h2>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" id="btn-backup-export" class="touch-btn btn-secondary text-xs">
-              💾 Exportar JSON
+              <span data-icon="download" data-size="15"></span>
+              <span>Exportar JSON</span>
             </button>
             <label class="touch-btn btn-secondary text-xs cursor-pointer">
-              <span>📂 Importar JSON</span>
+              <span data-icon="upload" data-size="15"></span>
+              <span>Importar JSON</span>
               <input type="file" id="backup-import-input" accept="application/json,.json" class="hidden" />
             </label>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" data-action="load-sample" class="touch-btn btn-secondary text-xs">
-              ✨ Carregar Exemplo
+              <span data-icon="sparkles" data-size="15"></span>
+              <span>Carregar Exemplo</span>
             </button>
             <button type="button" id="btn-reset-all" class="touch-btn btn-danger-soft text-xs">
-              ⚠️ Zerar Tudo
+              <span data-icon="trash" data-size="15"></span>
+              <span>Zerar Tudo</span>
             </button>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- Floating Action Button (Visible on Shop View when items exist) -->
-    <button type="button" id="fab-add-item" class="fab-add" aria-label="Adicionar novo produto" title="Adicionar produto">
-      <span class="leading-none" aria-hidden="true">＋</span>
+    <!-- Floating Action Button (Anchored solidly inside app-shell) -->
+    <button type="button" id="fab-add-item" class="fab-add hidden-view" aria-label="Adicionar novo produto" title="Adicionar produto">
+      <span data-icon="plus" data-size="24" data-stroke="2.5"></span>
     </button>
 
-    <!-- Fixed Bottom Navigation (One-handed Mobile Ergonomics) -->
+    <!-- Rigid Bottom Navigation -->
     <nav class="bottom-nav" aria-label="Navegação principal">
       <button type="button" data-nav="shop" class="bottom-nav-btn active" aria-current="page">
-        <span class="text-xl leading-none" aria-hidden="true">🛒</span>
+        <span data-icon="shopping-cart" data-size="21"></span>
         <span>Compras</span>
       </button>
       <button type="button" data-nav="scanner" class="bottom-nav-btn">
-        <span class="text-xl leading-none" aria-hidden="true">📷</span>
+        <span data-icon="scan-line" data-size="21"></span>
         <span>Scanner</span>
       </button>
       <button type="button" data-nav="history" class="bottom-nav-btn">
-        <span class="text-xl leading-none" aria-hidden="true">📊</span>
+        <span data-icon="bar-chart" data-size="21"></span>
         <span>Histórico</span>
       </button>
       <button type="button" data-nav="settings" class="bottom-nav-btn">
-        <span class="text-xl leading-none" aria-hidden="true">⚙️</span>
+        <span data-icon="sliders" data-size="21"></span>
         <span>Ajustes</span>
       </button>
     </nav>
@@ -400,7 +409,9 @@
       <div class="modal-handle"></div>
       <div class="flex items-center justify-between mb-3">
         <h2 id="modal-item-title" class="font-display font-extrabold text-lg text-primary">Adicionar Produto</h2>
-        <button type="button" data-close-modal="modal-item" class="touch-btn btn-ghost p-0 text-xl" aria-label="Fechar">✕</button>
+        <button type="button" data-close-modal="modal-item" class="touch-btn btn-ghost p-0" aria-label="Fechar">
+          <span data-icon="x" data-size="20"></span>
+        </button>
       </div>
 
       <form id="item-form" class="space-y-3">
@@ -408,22 +419,24 @@
         <input type="hidden" id="item-mode" value="cart" />
         <input type="hidden" id="item-estimated-price" value="" />
 
-        <!-- Destination toggle (only when creating new) -->
         <div id="item-target-wrap" class="grid grid-cols-2 gap-2">
-          <button type="button" data-item-target="cart" class="item-target-btn touch-btn btn-primary text-xs">🛒 Meu Carrinho</button>
-          <button type="button" data-item-target="list" class="item-target-btn touch-btn btn-secondary text-xs">📝 Minha Lista</button>
+          <button type="button" data-item-target="cart" class="item-target-btn touch-btn btn-primary text-xs">
+            <span data-icon="shopping-cart" data-size="15"></span>
+            <span>Meu Carrinho</span>
+          </button>
+          <button type="button" data-item-target="list" class="item-target-btn touch-btn btn-secondary text-xs">
+            <span data-icon="clipboard-list" data-size="15"></span>
+            <span>Minha Lista</span>
+          </button>
         </div>
 
-        <!-- Product Name -->
         <div>
           <label for="item-name" class="block text-xs font-bold text-secondary mb-1">Nome do produto *</label>
           <input type="text" id="item-name" class="field-input" placeholder="Ex.: Arroz Tipo 1 5kg" required autocomplete="off" />
         </div>
 
-        <!-- Historical Price Hint / Live Comparison Banner -->
         <div id="item-history-hint" class="hidden-view p-2.5 rounded-xl text-xs flex items-center justify-between gap-2" style="background: var(--bg-subtle)"></div>
 
-        <!-- Price & Pending Toggle -->
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label for="item-price" class="block text-xs font-bold text-secondary mb-1">Preço unitário (R$)</label>
@@ -446,19 +459,18 @@
           </div>
         </label>
 
-        <!-- Category -->
         <div>
           <label for="item-category" class="block text-xs font-bold text-secondary mb-1">Categoria</label>
           <select id="item-category" class="field-input font-semibold"></select>
         </div>
 
-        <!-- Optional EAN-13 -->
         <div>
           <label for="item-ean" class="block text-xs font-bold text-secondary mb-1">Código de barras EAN-13 (opcional)</label>
           <div class="flex gap-2">
             <input type="text" id="item-ean" inputmode="numeric" class="field-input flex-1 tabular-nums text-xs" placeholder="Ex.: 7891025101604" />
             <button type="button" id="btn-modal-lookup-ean" class="touch-btn btn-secondary px-3 text-xs shrink-0">
-              🔎 Buscar
+              <span data-icon="search" data-size="15"></span>
+              <span>Buscar</span>
             </button>
           </div>
         </div>
@@ -480,7 +492,9 @@
           <span class="badge-pending mb-1">Modo Leitor de Preços</span>
           <h2 id="price-check-title" class="font-display font-extrabold text-lg text-primary">Revisar Itens Pendentes</h2>
         </div>
-        <button type="button" data-close-modal="modal-price-check" class="touch-btn btn-ghost p-0 text-xl" aria-label="Fechar">✕</button>
+        <button type="button" data-close-modal="modal-price-check" class="touch-btn btn-ghost p-0" aria-label="Fechar">
+          <span data-icon="x" data-size="20"></span>
+        </button>
       </div>
 
       <div class="mb-4">
@@ -494,7 +508,7 @@
       </div>
 
       <div class="surface-subtle p-4 mb-4 space-y-1.5 border" style="border-color: var(--border-color)">
-        <div id="pc-item-cat" class="text-xs font-semibold text-muted"></div>
+        <div id="pc-item-cat" class="text-xs font-semibold text-muted flex items-center gap-1.5"></div>
         <div id="pc-item-name" class="font-display font-extrabold text-xl text-primary leading-tight"></div>
         <div id="pc-item-meta" class="text-xs text-secondary tabular-nums"></div>
         <div id="pc-item-history" class="text-xs font-semibold text-accent pt-1"></div>
@@ -511,7 +525,7 @@
         <div class="flex gap-2">
           <button type="button" id="btn-pc-skip" class="touch-btn btn-secondary px-4">Pular</button>
           <button type="submit" id="btn-pc-save-next" class="touch-btn btn-primary flex-1 text-base">
-            Salvar e Próximo →
+            Salvar e Próximo
           </button>
         </div>
       </form>
@@ -524,7 +538,9 @@
       <div class="modal-handle"></div>
       <div class="flex items-center justify-between mb-3">
         <h2 id="store-budget-title" class="font-display font-extrabold text-lg text-primary">Estabelecimento e Orçamento</h2>
-        <button type="button" data-close-modal="modal-store-budget" class="touch-btn btn-ghost p-0 text-xl" aria-label="Fechar">✕</button>
+        <button type="button" data-close-modal="modal-store-budget" class="touch-btn btn-ghost p-0" aria-label="Fechar">
+          <span data-icon="x" data-size="20"></span>
+        </button>
       </div>
 
       <form id="store-budget-form" class="space-y-3.5">
@@ -553,12 +569,17 @@
       <div class="modal-handle"></div>
       <div class="flex items-center justify-between mb-3">
         <h2 id="export-title" class="font-display font-extrabold text-lg text-primary">Exportar e Compartilhar</h2>
-        <button type="button" data-close-modal="modal-export" class="touch-btn btn-ghost p-0 text-xl" aria-label="Fechar">✕</button>
+        <button type="button" data-close-modal="modal-export" class="touch-btn btn-ghost p-0" aria-label="Fechar">
+          <span data-icon="x" data-size="20"></span>
+        </button>
       </div>
 
       <div class="space-y-2.5">
         <button type="button" id="btn-export-pdf" class="touch-btn btn-primary w-full justify-between px-4">
-          <span>📄 Baixar Balanço em PDF</span>
+          <span class="inline-flex items-center gap-2">
+            <span data-icon="file-text" data-size="17"></span>
+            <span>Baixar Balanço em PDF</span>
+          </span>
           <span class="text-xs opacity-85">jsPDF</span>
         </button>
 
@@ -566,27 +587,133 @@
           <div class="text-xs font-bold text-muted uppercase">Compartilhar Lista / Carrinho</div>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" id="btn-export-wa-list" class="touch-btn btn-secondary text-xs">
-              💬 Lista p/ WhatsApp
+              <span data-icon="message-circle" data-size="15"></span>
+              <span>Lista WhatsApp</span>
             </button>
             <button type="button" id="btn-export-wa-cart" class="touch-btn btn-secondary text-xs">
-              🛒 Carrinho p/ WhatsApp
+              <span data-icon="shopping-cart" data-size="15"></span>
+              <span>Carrinho WhatsApp</span>
             </button>
             <button type="button" id="btn-export-copy" class="touch-btn btn-secondary text-xs">
-              📋 Copiar Texto
+              <span data-icon="copy" data-size="15"></span>
+              <span>Copiar Texto</span>
             </button>
             <button type="button" id="btn-export-txt" class="touch-btn btn-secondary text-xs">
-              ⬇️ Baixar .TXT
+              <span data-icon="download" data-size="15"></span>
+              <span>Baixar .TXT</span>
             </button>
           </div>
           <button type="button" id="btn-export-native-share" class="touch-btn btn-secondary w-full text-xs">
-            📤 Compartilhar pelo Celular
+            <span data-icon="share-2" data-size="15"></span>
+            <span>Compartilhar pelo Celular</span>
           </button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ==================== MODAL 5: CONFIRMAÇÃO SEGURA ==================== -->
+  <!-- ==================== MODAL 5: INSTALAR COMO APP (ANDROID & IPHONE) ==================== -->
+  <div id="modal-install" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="install-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2.5">
+          <img src="./assets/icons/icon.svg" alt="CestaSmart" class="w-9 h-9 rounded-xl shadow-sm" />
+          <div>
+            <h2 id="install-modal-title" class="font-display font-extrabold text-base text-primary leading-tight">Instalar CestaSmart</h2>
+            <p class="text-[11px] text-muted">Use como app nativo em tela cheia</p>
+          </div>
+        </div>
+        <button type="button" data-close-modal="modal-install" class="touch-btn btn-ghost p-0" aria-label="Fechar">
+          <span data-icon="x" data-size="20"></span>
+        </button>
+      </div>
+
+      <!-- Native 1-Tap Prompt Banner (shown on Android/Desktop Chrome when available) -->
+      <div id="install-native-box" class="hidden-view p-3.5 rounded-2xl mb-3 space-y-2.5 border" style="background: var(--accent-soft); border-color: var(--accent)">
+        <p class="text-xs font-semibold text-primary">
+          Seu navegador suporta instalação direta com 1 toque.
+        </p>
+        <button type="button" id="btn-trigger-native-install" class="touch-btn btn-primary w-full text-sm">
+          <span data-icon="download" data-size="17"></span>
+          <span>Instalar Aplicativo Agora</span>
+        </button>
+      </div>
+
+      <!-- Platform Switcher Tabs -->
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl mb-3" style="background: var(--bg-subtle)">
+        <button type="button" data-install-os="android" class="install-os-tab touch-btn text-xs rounded-xl btn-primary">
+          <span data-icon="smartphone" data-size="15"></span>
+          <span>Android</span>
+        </button>
+        <button type="button" data-install-os="ios" class="install-os-tab touch-btn text-xs rounded-xl btn-ghost">
+          <span data-icon="smartphone" data-size="15"></span>
+          <span>iPhone / iPad</span>
+        </button>
+      </div>
+
+      <!-- Android Instructions -->
+      <div id="install-guide-android" class="space-y-2.5">
+        <div class="surface-subtle p-3 flex items-start gap-3">
+          <span class="install-step-num">1</span>
+          <div class="text-xs text-primary leading-relaxed">
+            No <strong>Google Chrome</strong> (ou Edge/Samsung Internet), toque no menu
+            <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/10 font-bold align-middle" data-icon="more-vertical" data-size="13"></span>
+            no canto superior direito.
+          </div>
+        </div>
+        <div class="surface-subtle p-3 flex items-start gap-3">
+          <span class="install-step-num">2</span>
+          <div class="text-xs text-primary leading-relaxed">
+            Toque em <strong>"Instalar aplicativo"</strong> ou <strong>"Adicionar à tela inicial"</strong>.
+          </div>
+        </div>
+        <div class="surface-subtle p-3 flex items-start gap-3">
+          <span class="install-step-num">3</span>
+          <div class="text-xs text-primary leading-relaxed">
+            Confirme em <strong>"Instalar"</strong>. O ícone do CestaSmart aparecerá na sua gaveta de apps e abrirá sem barras do navegador.
+          </div>
+        </div>
+      </div>
+
+      <!-- iPhone / iOS Instructions -->
+      <div id="install-guide-ios" class="space-y-2.5 hidden-view">
+        <div class="surface-subtle p-3 flex items-start gap-3">
+          <span class="install-step-num">1</span>
+          <div class="text-xs text-primary leading-relaxed">
+            Abra esta página no <strong>Safari</strong> (no iPhone, apenas o Safari ou Chrome atualizado permite adicionar à tela inicial).
+          </div>
+        </div>
+        <div class="surface-subtle p-3 flex items-start gap-3">
+          <span class="install-step-num">2</span>
+          <div class="text-xs text-primary leading-relaxed">
+            Toque no botão <strong>Compartilhar</strong>
+            <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/10 align-middle" data-icon="share" data-size="13"></span>
+            na barra inferior do Safari.
+          </div>
+        </div>
+        <div class="surface-subtle p-3 flex items-start gap-3">
+          <span class="install-step-num">3</span>
+          <div class="text-xs text-primary leading-relaxed">
+            Role as opções para baixo e toque em <strong>"Adicionar à Tela de Início"</strong>
+            <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/10 align-middle" data-icon="plus-square" data-size="13"></span>.
+          </div>
+        </div>
+        <div class="surface-subtle p-3 flex items-start gap-3">
+          <span class="install-step-num">4</span>
+          <div class="text-xs text-primary leading-relaxed">
+            Toque em <strong>"Adicionar"</strong> no canto superior direito. Pronto! O CestaSmart funcionará como um aplicativo nativo no seu iPhone.
+          </div>
+        </div>
+      </div>
+
+      <button type="button" data-close-modal="modal-install" class="touch-btn btn-secondary w-full mt-4 text-xs">
+        Entendi
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 6: CONFIRMAÇÃO SEGURA ==================== -->
   <div id="modal-confirm" class="modal-backdrop hidden-view" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
     <div class="modal-sheet">
       <div class="modal-handle"></div>

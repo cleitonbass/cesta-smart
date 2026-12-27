@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cestasmart-v1';
+const CACHE_NAME = 'cestasmart-v2';
 
 const APP_SHELL = [
   './',
@@ -8,16 +8,16 @@ const APP_SHELL = [
   './assets/icons/icon.svg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
+  './assets/icons/apple-touch-icon.png',
   './assets/icons/favicon-32.png',
   './js/app.js',
   './js/config/constants.js',
-  './js/config/firebase-config.js',
   './js/services/storage.js',
   './js/services/historyAnalytics.js',
   './js/services/ocrService.js',
   './js/services/scannerService.js',
   './js/services/exportService.js',
-  './js/services/firebaseSync.js',
+  './js/ui/icons.js',
   './js/ui/formatters.js',
   './js/ui/toast.js',
   './js/ui/chartView.js',
@@ -46,14 +46,10 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) {
-    // Network-first for external CDNs and APIs
-    event.respondWith(
-      fetch(request).catch(() => caches.match(request))
-    );
+    event.respondWith(fetch(request).catch(() => caches.match(request)));
     return;
   }
 
-  // Stale-while-revalidate for local app shell
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)

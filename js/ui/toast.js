@@ -1,4 +1,5 @@
 import { escapeHTML } from './formatters.js';
+import { icon } from './icons.js';
 
 let containerEl = null;
 
@@ -17,7 +18,7 @@ function getContainer() {
 }
 
 /**
- * Displays a crisp, accessible toast notification.
+ * Displays a crisp, accessible toast notification with modern SVG icons.
  */
 export function showToast(message, { type = 'info', duration = 3200, actionLabel = '', onAction = null } = {}) {
   const stack = getContainer();
@@ -25,16 +26,16 @@ export function showToast(message, { type = 'info', duration = 3200, actionLabel
   el.className = `toast-item toast-${type}`;
   el.setAttribute('role', 'status');
 
-  const iconMap = {
-    success: '✓',
-    warning: '⚠',
-    error: '✕',
-    info: 'ℹ',
+  const iconNameMap = {
+    success: 'check-circle',
+    warning: 'alert-triangle',
+    error: 'alert-circle',
+    info: 'info',
   };
 
   el.innerHTML = `
     <div class="flex items-center gap-2.5 min-w-0">
-      <span class="font-bold text-base shrink-0" aria-hidden="true">${iconMap[type] || 'ℹ'}</span>
+      <span class="shrink-0 inline-flex items-center" aria-hidden="true">${icon(iconNameMap[type] || 'info', { size: 18 })}</span>
       <span class="leading-snug">${escapeHTML(message)}</span>
     </div>
     ${actionLabel ? `<button type="button" class="shrink-0 font-bold underline text-xs px-2 py-1 rounded cursor-pointer bg-transparent border-0 text-inherit">${escapeHTML(actionLabel)}</button>` : ''}

@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "CestaSmart — Assistente de Compras",
   "short_name": "CestaSmart",
   "description": "Assistente inteligente mobile-first para compras de supermercado com OCR de etiquetas, leitor de código de barras, revisão de preços pendentes, NFC-e, orçamento e histórico.",
@@ -6,7 +7,7 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#F7F8FA",
+  "background_color": "#F4F6F8",
   "theme_color": "#059669",
   "lang": "pt-BR",
   "categories": ["shopping", "finance", "utilities"],

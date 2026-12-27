@@ -1,5 +1,5 @@
 /* =========================================================
-   CestaSmart — Mobile-First Design System & Theme Tokens
+   CestaSmart — Mobile-First Design System (Firm Native Scroll)
    ========================================================= */
 
 :root {
@@ -34,7 +34,7 @@
   --radius-btn: 14px;
   --radius-pill: 9999px;
 
-  --nav-height: 68px;
+  --nav-height: 66px;
 }
 
 html.dark {
@@ -61,7 +61,7 @@ html.dark {
   --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.62);
 }
 
-/* High-Contrast Supermarket Mode (harsh bright overhead lights) */
+/* High-Contrast Supermarket Mode */
 html[data-contrast="high"] {
   --bg-canvas: #ffffff;
   --bg-surface: #ffffff;
@@ -91,16 +91,21 @@ html.dark[data-contrast="high"] {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Lock root viewport completely to eliminate rubber-band / lateral gelatin wobble */
 html,
 body {
   margin: 0;
   padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
-  overscroll-behavior-y: contain;
+  touch-action: manipulation;
 }
 
 h1, h2, h3, .font-display {
@@ -112,14 +117,25 @@ h1, h2, h3, .font-display {
   font-variant-numeric: tabular-nums;
 }
 
-/* App Shell */
+.ui-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+/* Rigid Native-Style App Shell: Fixed Header + Dedicated Vertical Scroll + Fixed Bottom Nav */
 .app-shell {
+  width: 100%;
   max-width: 540px;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
   margin: 0 auto;
   background-color: var(--bg-canvas);
   position: relative;
-  padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 104px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 @media (min-width: 640px) {
@@ -128,6 +144,80 @@ h1, h2, h3, .font-display {
     border-right: 1px solid var(--border-color);
     box-shadow: var(--shadow-lg);
   }
+}
+
+/* Rigid Top Header (never detaches or lags during scroll) */
+.app-header {
+  flex: 0 0 auto;
+  z-index: 30;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-color);
+  padding-top: env(safe-area-inset-top, 0px);
+  touch-action: none;
+  user-select: none;
+}
+
+/* Dedicated Firm Vertical Scroll Region (strictly locked to vertical axis) */
+.app-scroll-area {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding-bottom: 92px;
+}
+
+/* Horizontal Category Chip Strip (isolated horizontal pan so page never sways) */
+.chip-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  padding: 2px 0;
+}
+
+/* Rigid Bottom Navigation (part of flex shell, zero floating jitter) */
+.bottom-nav {
+  flex: 0 0 auto;
+  width: 100%;
+  z-index: 40;
+  background-color: var(--bg-surface);
+  border-top: 1px solid var(--border-color);
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  touch-action: none;
+  user-select: none;
+}
+
+.bottom-nav-btn {
+  min-height: 52px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  position: relative;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.bottom-nav-btn.active {
+  color: var(--accent);
+  background-color: var(--accent-soft);
 }
 
 /* Semantic Surfaces */
@@ -173,9 +263,9 @@ h1, h2, h3, .font-display {
   gap: 0.45rem;
   border-radius: var(--radius-btn);
   font-weight: 600;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   cursor: pointer;
-  transition: transform 0.14s ease, background-color 0.16s ease, opacity 0.16s ease, border-color 0.16s ease;
+  transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease, border-color 0.15s ease;
   user-select: none;
   border: 1px solid transparent;
 }
@@ -193,7 +283,7 @@ h1, h2, h3, .font-display {
 .btn-primary {
   background-color: var(--accent);
   color: var(--accent-fg);
-  box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.28);
+  box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.26);
 }
 
 .btn-primary:hover {
@@ -234,7 +324,7 @@ h1, h2, h3, .font-display {
   border: 1.5px solid var(--border-color);
   background-color: var(--bg-surface);
   color: var(--text-primary);
-  font-size: 0.97rem;
+  font-size: 0.95rem;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -251,18 +341,6 @@ h1, h2, h3, .font-display {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
-}
-
-/* Sticky Top Header */
-.app-header {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  background-color: color-mix(in srgb, var(--bg-surface) 92%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--border-color);
-  padding-top: env(safe-area-inset-top, 0px);
 }
 
 /* Segmented Control (Minha Lista / Meu Carrinho) */
@@ -283,11 +361,11 @@ h1, h2, h3, .font-display {
   background: transparent;
   color: var(--text-secondary);
   font-weight: 700;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   cursor: pointer;
   transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
@@ -301,12 +379,12 @@ h1, h2, h3, .font-display {
 /* Category Filter Chips */
 .chip-pill {
   min-height: 38px;
-  padding: 0 14px;
+  padding: 0 13px;
   border-radius: var(--radius-pill);
   border: 1.5px solid var(--border-color);
   background-color: var(--bg-surface);
   color: var(--text-secondary);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
   display: inline-flex;
@@ -341,7 +419,6 @@ h1, h2, h3, .font-display {
   border-radius: 16px;
   padding: 13px 14px;
   box-shadow: var(--shadow-sm);
-  transition: transform 0.15s ease, border-color 0.15s ease, opacity 0.2s ease;
 }
 
 .item-card.is-bought {
@@ -354,7 +431,6 @@ h1, h2, h3, .font-display {
   border-width: 1.5px;
 }
 
-/* High contrast bigger price readability */
 html[data-contrast="high"] .price-display {
   font-size: 1.18rem;
   font-weight: 800;
@@ -369,7 +445,7 @@ html[data-contrast="high"] .price-display {
   border-radius: var(--radius-pill);
   background-color: var(--warning-soft);
   color: var(--warning);
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   font-weight: 700;
 }
 
@@ -381,7 +457,7 @@ html[data-contrast="high"] .price-display {
   border-radius: var(--radius-pill);
   background-color: var(--danger-soft);
   color: var(--danger);
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   font-weight: 700;
 }
 
@@ -393,7 +469,7 @@ html[data-contrast="high"] .price-display {
   border-radius: var(--radius-pill);
   background-color: var(--success-soft);
   color: var(--success);
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   font-weight: 700;
 }
 
@@ -425,8 +501,6 @@ html[data-contrast="high"] .price-display {
   border: none;
   background: transparent;
   color: var(--text-primary);
-  font-size: 1.1rem;
-  font-weight: 700;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -440,57 +514,15 @@ html[data-contrast="high"] .price-display {
 .qty-stepper span {
   min-width: 44px;
   text-align: center;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 700;
 }
 
-/* Fixed Bottom Navigation */
-.bottom-nav {
-  position: fixed;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 100%;
-  max-width: 540px;
-  z-index: 40;
-  background-color: color-mix(in srgb, var(--bg-surface) 95%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-top: 1px solid var(--border-color);
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-}
-
-.bottom-nav-btn {
-  min-height: 52px;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  border-radius: 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  cursor: pointer;
-  position: relative;
-  transition: color 0.15s ease, background-color 0.15s ease;
-}
-
-.bottom-nav-btn.active {
-  color: var(--accent);
-  background-color: var(--accent-soft);
-}
-
-/* Floating Action Button */
+/* Floating Action Button (Anchored solidly inside app-shell) */
 .fab-add {
-  position: fixed;
+  position: absolute;
   bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 14px);
-  right: max(16px, calc(50% - 254px));
+  right: 16px;
   z-index: 38;
   width: 54px;
   height: 54px;
@@ -499,18 +531,16 @@ html[data-contrast="high"] .price-display {
   border: none;
   background-color: var(--accent);
   color: var(--accent-fg);
-  font-weight: 800;
-  font-size: 1.5rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 10px 24px rgba(var(--accent-rgb), 0.42);
+  box-shadow: 0 10px 24px rgba(var(--accent-rgb), 0.4);
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
 
 .fab-add:active {
-  transform: scale(0.95);
+  transform: scale(0.94);
 }
 
 /* Modals / Bottom Sheets */
@@ -524,7 +554,8 @@ html[data-contrast="high"] .price-display {
   align-items: flex-end;
   justify-content: center;
   padding: 0;
-  animation: fadeIn 0.18s ease-out;
+  overscroll-behavior: none;
+  animation: fadeIn 0.16s ease-out;
 }
 
 @media (min-width: 540px) {
@@ -537,8 +568,11 @@ html[data-contrast="high"] .price-display {
 .modal-sheet {
   width: 100%;
   max-width: 500px;
-  max-height: 92dvh;
+  max-height: 90dvh;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   background-color: var(--bg-surface);
   color: var(--text-primary);
   border-top-left-radius: 24px;
@@ -546,7 +580,7 @@ html[data-contrast="high"] .price-display {
   border: 1px solid var(--border-color);
   box-shadow: var(--shadow-lg);
   padding: 20px 18px calc(20px + env(safe-area-inset-bottom, 0px));
-  animation: slideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: slideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (min-width: 540px) {
@@ -561,6 +595,21 @@ html[data-contrast="high"] .price-display {
   border-radius: 999px;
   background-color: var(--border-strong);
   margin: -6px auto 14px;
+}
+
+/* Install Step Badge */
+.install-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 /* Camera Viewfinder */
@@ -606,7 +655,7 @@ html[data-contrast="high"] .price-display {
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 14px;
   padding: 12px 14px;
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   font-weight: 500;
   box-shadow: var(--shadow-lg);
   display: flex;
@@ -632,7 +681,7 @@ html.dark .toast-item {
 }
 
 @keyframes slideUp {
-  from { transform: translateY(24px); opacity: 0.6; }
+  from { transform: translateY(20px); opacity: 0.7; }
   to { transform: translateY(0); opacity: 1; }
 }
 

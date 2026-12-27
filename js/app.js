@@ -6,11 +6,6 @@ import {
   inferCategoryFromText,
 } from './config/constants.js';
 import {
-  getFirebaseConfig,
-  isValidFirebaseConfig,
-  saveCustomFirebaseConfig,
-} from './config/firebase-config.js';
-import {
   exportStateBackup,
   getDefaultState,
   loadState,
@@ -44,7 +39,6 @@ import {
   generateShoppingPDF,
   openWhatsAppShare,
 } from './services/exportService.js';
-import { firebaseSync } from './services/firebaseSync.js';
 import {
   escapeHTML,
   formatAccessKey,
@@ -56,6 +50,7 @@ import {
   parseQuantity,
   uid,
 } from './ui/formatters.js';
+import { hydrateStaticIcons, icon } from './ui/icons.js';
 import { showToast } from './ui/toast.js';
 import { renderSpendingChart } from './ui/chartView.js';
 import {
@@ -85,7 +80,6 @@ const ui = {
   priceCheckIndex: 0,
   deferredInstallPrompt: null,
   lastBackPressAt: 0,
-  cloudSyncTimer: null,
   confirmCallbacks: null,
 };
 
@@ -100,6 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 async function initApp() {
+  hydrateStaticIcons(document);
   populateStaticSelects();
   state = await loadState();
   applyThemeAndAccent();
@@ -107,7 +102,6 @@ async function initApp() {
   setupHistoryGuard();
   setupPWAInstall();
   registerServiceWorker();
-  await initOptionalFirebase();
   renderAll();
 }
 
@@ -115,7 +109,7 @@ function populateStaticSelects() {
   const catSelect = document.getElementById('item-category');
   if (catSelect) {
     catSelect.innerHTML = CATEGORIES.map(
-      (c) => `<option value="${c.id}">${c.emoji} ${escapeHTML(c.label)}</option>`
+      (c) => `<option value="${c.id}">${escapeHTML(c.label)}</option>`
     ).join('');
   }
   const unitSelect = document.getElementById('item-unit');
@@ -127,28 +121,112 @@ function populateStaticSelects() {
 function registerServiceWorker() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {
-      // ignore registration issues on unsupported contexts
+      // ignore unsupported contexts
     });
   }
 }
 
+// =========================================================
+// PWA Install Flow (Android Native Prompt + iPhone / iOS Guide)
+// =========================================================
+function isIOSDevice() {
+  const ua = navigator.userAgent || '';
+  return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function isRunningStandalone() {
+  return (
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    window.navigator.standalone === true
+  );
+}
+
 function setupPWAInstall() {
-  const btn = document.getElementById('btn-install-pwa');
+  const headerInstallBtn = document.getElementById('btn-install-pwa');
+  const settingsInstallBtn = document.getElementById('btn-settings-install');
+  const installBadge = document.getElementById('install-status-badge');
+  const installDesc = document.getElementById('settings-install-desc');
+  const nativeBox = document.getElementById('install-native-box');
+  const triggerNativeBtn = document.getElementById('btn-trigger-native-install');
+
+  const syncInstallUI = () => {
+    const installed = isRunningStandalone();
+    if (installed) {
+      headerInstallBtn?.classList.add('hidden-view');
+      if (installBadge) {
+        installBadge.textContent = 'Instalado';
+        installBadge.style.background = 'var(--success-soft)';
+        installBadge.style.color = 'var(--success)';
+      }
+      if (installDesc) {
+        installDesc.textContent = 'O CestaSmart já está rodando como aplicativo instalado neste aparelho.';
+      }
+      settingsInstallBtn?.classList.add('hidden-view');
+    } else {
+      headerInstallBtn?.classList.remove('hidden-view');
+      settingsInstallBtn?.classList.remove('hidden-view');
+    }
+    nativeBox?.classList.toggle('hidden-view', !ui.deferredInstallPrompt);
+  };
+
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     ui.deferredInstallPrompt = e;
-    btn?.classList.remove('hidden-view');
+    syncInstallUI();
   });
 
-  btn?.addEventListener('click', async () => {
-    if (!ui.deferredInstallPrompt) return;
+  window.addEventListener('appinstalled', () => {
+    ui.deferredInstallPrompt = null;
+    closeModal('modal-install');
+    syncInstallUI();
+    showToast('CestaSmart instalado na tela inicial!', { type: 'success' });
+  });
+
+  const runNativeInstall = async () => {
+    if (!ui.deferredInstallPrompt) return false;
     ui.deferredInstallPrompt.prompt();
     const { outcome } = await ui.deferredInstallPrompt.userChoice;
-    if (outcome === 'accepted') {
-      showToast('CestaSmart instalado na tela inicial!', { type: 'success' });
-    }
     ui.deferredInstallPrompt = null;
-    btn.classList.add('hidden-view');
+    syncInstallUI();
+    if (outcome === 'accepted') {
+      closeModal('modal-install');
+      showToast('Instalação iniciada! O ícone aparecerá na tela inicial.', { type: 'success' });
+    }
+    return true;
+  };
+
+  const openInstallFlow = async () => {
+    if (isRunningStandalone()) {
+      showToast('O CestaSmart já está instalado neste dispositivo.', { type: 'info' });
+      return;
+    }
+    if (ui.deferredInstallPrompt) {
+      await runNativeInstall();
+      return;
+    }
+    selectInstallOsTab(isIOSDevice() ? 'ios' : 'android');
+    syncInstallUI();
+    openModal('modal-install');
+  };
+
+  headerInstallBtn?.addEventListener('click', openInstallFlow);
+  settingsInstallBtn?.addEventListener('click', openInstallFlow);
+  triggerNativeBtn?.addEventListener('click', runNativeInstall);
+
+  document.querySelectorAll('.install-os-tab').forEach((btn) => {
+    btn.addEventListener('click', () => selectInstallOsTab(btn.dataset.installOs));
+  });
+
+  syncInstallUI();
+}
+
+function selectInstallOsTab(os = 'android') {
+  document.getElementById('install-guide-android')?.classList.toggle('hidden-view', os !== 'android');
+  document.getElementById('install-guide-ios')?.classList.toggle('hidden-view', os !== 'ios');
+  document.querySelectorAll('.install-os-tab').forEach((btn) => {
+    const active = btn.dataset.installOs === os;
+    btn.classList.toggle('btn-primary', active);
+    btn.classList.toggle('btn-ghost', !active);
   });
 }
 
@@ -164,32 +242,28 @@ function setupHistoryGuard() {
   }
 
   window.addEventListener('popstate', () => {
-    // 1. If a modal is open, close it instead of leaving the page
     if (ui.openModals.length > 0) {
       const topModal = ui.openModals[ui.openModals.length - 1];
-      closeModal(topModal, { fromPopState: true });
+      closeModal(topModal);
       pushGuardState();
       return;
     }
 
-    // 2. If on a secondary tab, return smoothly to Shop tab
     if (ui.activeNav !== 'shop') {
       switchNav('shop');
       pushGuardState();
       return;
     }
 
-    // 3. Double-back guard on root view so user never loses shopping context accidentally
     const now = Date.now();
     if (now - ui.lastBackPressAt < 2500) {
-      return; // allow browser back
+      return;
     }
     ui.lastBackPressAt = now;
     pushGuardState();
     showToast('Toque em Voltar novamente para sair do CestaSmart.', { type: 'info', duration: 2400 });
   });
 
-  // Ensure latest state is synchronously flushed before unload
   window.addEventListener('pagehide', () => {
     saveState(state);
   });
@@ -204,103 +278,12 @@ function pushGuardState() {
 }
 
 // =========================================================
-// Persistence & Cloud Sync
+// Local Persistence (IndexedDB + localStorage)
 // =========================================================
-async function commitState({ skipRender = false, syncCloud = true } = {}) {
+async function commitState({ skipRender = false } = {}) {
   state = await saveState(state);
   if (!skipRender) {
     renderAll();
-  }
-  if (syncCloud && firebaseSync.user) {
-    clearTimeout(ui.cloudSyncTimer);
-    ui.cloudSyncTimer = setTimeout(() => {
-      firebaseSync.pushState(state).catch(() => {});
-    }, 900);
-  }
-}
-
-async function initOptionalFirebase() {
-  const cfg = getFirebaseConfig();
-  const cfgTextarea = document.getElementById('firebase-config-json');
-  if (cfgTextarea && isValidFirebaseConfig(cfg)) {
-    cfgTextarea.value = JSON.stringify(cfg, null, 2);
-  }
-
-  firebaseSync.onChange(async (evt) => {
-    if (evt.type === 'auth') {
-      updateCloudUI(evt.user);
-      if (evt.user) {
-        try {
-          const remote = await firebaseSync.pullState();
-          if (remote && (remote.updatedAt || 0) > (state.updatedAt || 0)) {
-            state = { ...getDefaultState(), ...remote };
-            await saveState(state);
-            applyThemeAndAccent();
-            renderAll();
-            showToast('Dados sincronizados da sua conta Google!', { type: 'success' });
-          } else {
-            await firebaseSync.pushState(state);
-          }
-        } catch {
-          // ignore initial sync failure
-        }
-      }
-    } else if (evt.type === 'cloud_state' && evt.state) {
-      if ((evt.state.updatedAt || 0) > (state.updatedAt || 0) + 1500) {
-        state = { ...getDefaultState(), ...evt.state };
-        await saveState(state);
-        applyThemeAndAccent();
-        renderAll();
-      }
-    } else if (evt.type === 'synced') {
-      const headerStatus = document.getElementById('header-sync-status');
-      if (headerStatus && firebaseSync.user) {
-        headerStatus.textContent = `Nuvem sincronizada • ${firebaseSync.user.email || 'Google'}`;
-      }
-    }
-  });
-
-  if (firebaseSync.isConfigured()) {
-    try {
-      await firebaseSync.init();
-    } catch {
-      // Remain cleanly in offline/local mode
-    }
-  }
-  updateCloudUI(firebaseSync.user);
-}
-
-function updateCloudUI(user) {
-  const statusPill = document.getElementById('cloud-status-pill');
-  const userInfo = document.getElementById('cloud-user-info');
-  const userName = document.getElementById('cloud-user-name');
-  const userEmail = document.getElementById('cloud-user-email');
-  const btnSignIn = document.getElementById('btn-google-signin');
-  const btnSyncNow = document.getElementById('btn-cloud-sync-now');
-  const headerStatus = document.getElementById('header-sync-status');
-
-  if (user) {
-    if (statusPill) {
-      statusPill.textContent = 'Conectado';
-      statusPill.style.background = 'var(--success-soft)';
-      statusPill.style.color = 'var(--success)';
-    }
-    userInfo?.classList.remove('hidden-view');
-    if (userName) userName.textContent = user.displayName || 'Conta Google';
-    if (userEmail) userEmail.textContent = user.email || '';
-    btnSignIn?.classList.add('hidden-view');
-    btnSyncNow?.classList.remove('hidden-view');
-    if (headerStatus) headerStatus.textContent = `Google Sync ativo • ${user.email || ''}`;
-  } else {
-    if (statusPill) {
-      statusPill.textContent = firebaseSync.isConfigured() ? 'Pronto' : 'Local / Offline';
-      statusPill.style.background = 'var(--bg-subtle)';
-      statusPill.style.color = 'var(--text-secondary)';
-    }
-    userInfo?.classList.add('hidden-view');
-    btnSignIn?.classList.remove('hidden-view');
-    btnSyncNow?.classList.add('hidden-view');
-    if (headerStatus) headerStatus.textContent = 'Salvo localmente • Offline pronto';
   }
 }
 
@@ -329,7 +312,7 @@ function applyThemeAndAccent() {
   if (metaTheme) metaTheme.setAttribute('content', isDark ? '#141d26' : accent);
 
   const headerIcon = document.getElementById('header-theme-icon');
-  if (headerIcon) headerIcon.textContent = isDark ? '☀️' : '🌙';
+  if (headerIcon) headerIcon.innerHTML = icon(isDark ? 'sun' : 'moon', { size: 19 });
 
   const contrastToggle = document.getElementById('toggle-high-contrast');
   if (contrastToggle) contrastToggle.checked = Boolean(prefs.highContrast);
@@ -355,7 +338,6 @@ function parseHexToRgb(hex = '#059669') {
 }
 
 function getAccessibleForeground({ r, g, b }) {
-  // WCAG relative luminance to ensure legible text on custom accents
   const [rs, gs, bs] = [r, g, b].map((c) => {
     const s = c / 255;
     return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
@@ -381,7 +363,6 @@ function renderShopView() {
   const activeSubTab = state.preferences.activeSubTab || 'cart';
   const sortBy = state.preferences.sortBy || 'recent';
 
-  // Segmented tabs state
   const tabList = document.getElementById('subtab-list');
   const tabCart = document.getElementById('subtab-cart');
   tabList?.classList.toggle('active', activeSubTab === 'list');
@@ -399,7 +380,6 @@ function renderShopView() {
 
   renderBudgetSummary(document.getElementById('budget-summary-card'), state);
 
-  // Pending banner shown prominently when in Cart or anytime pending items exist in cart
   const pendingBannerEl = document.getElementById('pending-banner');
   if (activeSubTab === 'cart') {
     renderPendingBanner(pendingBannerEl, state.cartItems);
@@ -412,6 +392,7 @@ function renderShopView() {
   if (fab) {
     fab.classList.toggle('hidden-view', ui.activeNav !== 'shop' || sourceItems.length === 0);
   }
+
   renderCategoryChips(document.getElementById('category-chips'), sourceItems, {
     activeCategory: ui.activeCategory,
     onlyPending: ui.onlyPending && activeSubTab === 'cart',
@@ -435,16 +416,15 @@ function renderShopView() {
     totalUnfiltered: sourceItems.length,
   });
 
-  // Append explicit separate clear buttons below items when non-empty
   if (itemsContainer && (state.listItems.length > 0 || state.cartItems.length > 0)) {
     const clearRow = document.createElement('div');
     clearRow.className = 'grid grid-cols-2 gap-2 pt-2';
     clearRow.innerHTML = `
       <button type="button" data-action="clear-list" class="touch-btn btn-secondary text-xs" ${state.listItems.length === 0 ? 'disabled style="opacity:0.45;cursor:not-allowed"' : ''}>
-        🗑 Limpar Lista (${state.listItems.length})
+        ${icon('trash', { size: 14 })}<span>Limpar Lista (${state.listItems.length})</span>
       </button>
       <button type="button" data-action="clear-cart" class="touch-btn btn-secondary text-xs" ${state.cartItems.length === 0 ? 'disabled style="opacity:0.45;cursor:not-allowed"' : ''}>
-        🗑 Limpar Carrinho (${state.cartItems.length})
+        ${icon('trash', { size: 14 })}<span>Limpar Carrinho (${state.cartItems.length})</span>
       </button>
     `;
     itemsContainer.appendChild(clearRow);
@@ -513,7 +493,6 @@ function filterAndSortItems(items, { query = '', category = 'all', onlyPending =
     case 'recent':
     default:
       if (mode === 'list') {
-        // Keep unbought items on top, bought items gently below
         result.sort((a, b) => Number(Boolean(a.bought)) - Number(Boolean(b.bought)) || (b.createdAt || 0) - (a.createdAt || 0));
       } else {
         result.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -545,13 +524,14 @@ function switchNav(navId) {
     else btn.removeAttribute('aria-current');
   });
 
-  // Show FAB only on Shop view when there are items (empty state already has primary CTA)
   const activeItems = (state.preferences.activeSubTab || 'cart') === 'cart' ? state.cartItems : state.listItems;
   document.getElementById('fab-add-item')?.classList.toggle('hidden-view', navId !== 'shop' || activeItems.length === 0);
 
   if (navId === 'history') renderHistorySection();
   if (navId === 'scanner') renderNfceHistory(document.getElementById('nfce-history-list'), state.nfceReceipts);
-  window.scrollTo({ top: 0, behavior: 'instant' });
+
+  const scroller = document.getElementById('app-scroll-area');
+  if (scroller) scroller.scrollTop = 0;
 }
 
 function switchScannerMode(mode) {
@@ -665,18 +645,17 @@ function updateModalHistoryHint() {
     return;
   }
 
-  // Save estimate automatically in hidden field
   document.getElementById('item-estimated-price').value = String(last.price);
 
   let diffHtml = '';
   if (priceVal !== null && priceVal > 0) {
     const pct = Math.round(((priceVal - last.price) / last.price) * 1000) / 10;
     if (pct >= 0.5) {
-      diffHtml = `<span class="badge-price-up shrink-0">▲ +${pct.toFixed(1)}%</span>`;
+      diffHtml = `<span class="badge-price-up shrink-0">${icon('trending-up', { size: 13 })} +${pct.toFixed(1)}%</span>`;
     } else if (pct <= -0.5) {
-      diffHtml = `<span class="badge-price-down shrink-0">▼ ${pct.toFixed(1)}%</span>`;
+      diffHtml = `<span class="badge-price-down shrink-0">${icon('trending-down', { size: 13 })} ${pct.toFixed(1)}%</span>`;
     } else {
-      diffHtml = `<span class="badge-bought shrink-0">= Igual</span>`;
+      diffHtml = `<span class="badge-bought shrink-0">Igual</span>`;
     }
   } else {
     diffHtml = `
@@ -752,7 +731,6 @@ function handleSaveItem(e) {
       state.cartItems.unshift(itemData);
     }
 
-    // AUTO-MARK matching item in "Minha Lista" as bought!
     const markedName = autoMarkListItemBought(itemData);
 
     closeModal('modal-item');
@@ -808,10 +786,6 @@ function handleSaveItem(e) {
   }
 }
 
-/**
- * Automatically marks a matching product in "Minha Lista" as bought
- * whenever it is added to "Meu Carrinho".
- */
 function autoMarkListItemBought(cartItem) {
   const normCart = normalizeText(cartItem.name);
   const cleanEan = String(cartItem.ean || '').replace(/\D/g, '');
@@ -872,7 +846,7 @@ function renderCurrentPriceCheckItem() {
   document.getElementById('price-check-remaining').textContent = `${total - ui.priceCheckIndex} restante(s)`;
   document.getElementById('price-check-bar').style.width = `${pct}%`;
 
-  document.getElementById('pc-item-cat').textContent = `${cat.emoji} ${cat.label}`;
+  document.getElementById('pc-item-cat').innerHTML = `${icon(cat.icon, { size: 14 })}<span>${escapeHTML(cat.label)}</span>`;
   document.getElementById('pc-item-name').textContent = item.name;
   document.getElementById('pc-item-meta').textContent =
     `Qtd: ${formatQuantity(item.quantity, item.unit || 'un')}${item.ean ? ` • EAN: ${item.ean}` : ''}`;
@@ -889,8 +863,11 @@ function renderCurrentPriceCheckItem() {
 
   const input = document.getElementById('pc-price-input');
   input.value = '';
-  document.getElementById('btn-pc-save-next').textContent =
-    ui.priceCheckIndex + 1 < total ? 'Salvar e Próximo →' : 'Salvar e Concluir ✓';
+  const saveBtn = document.getElementById('btn-pc-save-next');
+  saveBtn.innerHTML =
+    ui.priceCheckIndex + 1 < total
+      ? `<span>Salvar e Próximo</span>${icon('arrow-right', { size: 17 })}`
+      : `${icon('check', { size: 17 })}<span>Salvar e Concluir</span>`;
 
   setTimeout(() => {
     input.focus();
@@ -1019,7 +996,6 @@ function startFinishShoppingFlow() {
 
         state.history.push(snapshot);
         state.cartItems = [];
-        // Uncheck bought items from list? Keep list intact or reset bought markers cleanly
         state.listItems = state.listItems.filter((li) => !li.bought);
         commitState();
 
@@ -1138,7 +1114,7 @@ async function handleEANLookupAndOpenModal(rawCode) {
   if (offMatch && histMatch) {
     showToast(`Encontrado no Open Food Facts! Último preço: ${formatBRL(histMatch.price)}.`, { type: 'success', duration: 4000 });
   } else if (offMatch) {
-    showToast(`Produto preenchido via Open Food Facts! Informe o preço ou deixe pendente.`, { type: 'success', duration: 3800 });
+    showToast('Produto preenchido via Open Food Facts! Informe o preço ou deixe pendente.', { type: 'success', duration: 3800 });
   } else if (histMatch) {
     showToast(`Encontrado no seu histórico! Último preço: ${formatBRL(histMatch.price)}.`, { type: 'success', duration: 3800 });
   } else {
@@ -1153,7 +1129,6 @@ function handleNFCeInput(rawPayload) {
     return;
   }
 
-  // Save uniquely by accessKey
   const existsIdx = state.nfceReceipts.findIndex((r) => r.accessKey === parsed.accessKey);
   if (existsIdx !== -1) state.nfceReceipts.splice(existsIdx, 1);
   state.nfceReceipts.unshift(parsed);
@@ -1166,7 +1141,10 @@ function handleNFCeInput(rawPayload) {
     box.innerHTML = `
       <div class="p-4 rounded-2xl border-2 space-y-2.5" style="border-color: var(--accent); background: var(--accent-soft)">
         <div class="flex items-center justify-between gap-2">
-          <span class="font-display font-extrabold text-sm text-primary">✓ Chave NFC-e Extraída</span>
+          <span class="inline-flex items-center gap-1.5 font-display font-extrabold text-sm text-primary">
+            ${icon('check-circle', { size: 16 })}
+            <span>Chave NFC-e Extraída</span>
+          </span>
           <span class="badge-bought">${escapeHTML(parsed.uf)} • ${escapeHTML(parsed.modelo)}</span>
         </div>
         <div class="text-xs text-primary space-y-1">
@@ -1181,11 +1159,13 @@ function handleNFCeInput(rawPayload) {
         <div class="flex flex-col sm:flex-row gap-2 pt-1">
           <a href="${escapeHTML(parsed.verifyUrl)}" target="_blank" rel="noopener noreferrer"
              class="touch-btn btn-primary text-xs flex-1 no-underline">
-            🔒 Verificar Autenticidade na SEFAZ (${escapeHTML(parsed.uf)})
+            ${icon('shield-check', { size: 15 })}
+            <span>Verificar Autenticidade na SEFAZ (${escapeHTML(parsed.uf)})</span>
           </a>
           <button type="button" data-action="copy-nfce-key" data-key="${escapeHTML(parsed.accessKey)}"
             class="touch-btn btn-secondary text-xs px-3">
-            📋 Copiar Chave
+            ${icon('copy', { size: 15 })}
+            <span>Copiar Chave</span>
           </button>
         </div>
         <p class="text-[11px] text-secondary">
@@ -1203,12 +1183,10 @@ function handleNFCeInput(rawPayload) {
 // Event Listeners Binding
 // =========================================================
 function bindEvents() {
-  // Bottom navigation
   document.querySelectorAll('.bottom-nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchNav(btn.dataset.nav));
   });
 
-  // Header quick theme toggle
   document.getElementById('btn-header-theme')?.addEventListener('click', () => {
     const isDark = document.documentElement.classList.contains('dark');
     state.preferences.theme = isDark ? 'light' : 'dark';
@@ -1217,7 +1195,6 @@ function bindEvents() {
     if (ui.activeNav === 'history') renderHistorySection();
   });
 
-  // Subtabs: Minha Lista / Meu Carrinho
   document.getElementById('subtab-list')?.addEventListener('click', () => {
     state.preferences.activeSubTab = 'list';
     ui.onlyPending = false;
@@ -1228,7 +1205,6 @@ function bindEvents() {
     commitState();
   });
 
-  // Real-time search & sort
   document.getElementById('search-input')?.addEventListener('input', (e) => {
     ui.searchQuery = e.target.value;
     renderShopView();
@@ -1239,21 +1215,17 @@ function bindEvents() {
     commitState();
   });
 
-  // Quick OCR camera icon next to search
   document.getElementById('btn-quick-ocr')?.addEventListener('click', () => {
     switchNav('scanner');
     switchScannerMode('ocr');
   });
 
-  // FAB Add Product
   document.getElementById('fab-add-item')?.addEventListener('click', () => {
     openItemModal({ mode: state.preferences.activeSubTab || 'cart' });
   });
 
-  // Delegated click handler on main content for all dynamic buttons
-  document.querySelector('main')?.addEventListener('click', handleMainClick);
+  document.getElementById('app-scroll-area')?.addEventListener('click', handleMainClick);
 
-  // Modal close buttons & backdrop clicks
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
     btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
   });
@@ -1561,55 +1533,6 @@ function bindEvents() {
     commitState({ skipRender: true });
   });
 
-  // Settings: Firebase Google Sync
-  document.getElementById('btn-google-signin')?.addEventListener('click', async () => {
-    try {
-      await firebaseSync.signInWithGoogle();
-      showToast('Conectado à sua conta Google!', { type: 'success' });
-    } catch (err) {
-      showToast(err.message || 'Configure o Firebase antes de entrar com Google.', { type: 'warning', duration: 4800 });
-    }
-  });
-
-  document.getElementById('btn-cloud-signout')?.addEventListener('click', async () => {
-    await firebaseSync.signOut();
-    updateCloudUI(null);
-    showToast('Desconectado da nuvem. Seus dados continuam salvos localmente.', { type: 'info' });
-  });
-
-  document.getElementById('btn-cloud-sync-now')?.addEventListener('click', async () => {
-    try {
-      await firebaseSync.pushState(state);
-      showToast('Sincronização concluída!', { type: 'success' });
-    } catch {
-      showToast('Falha ao sincronizar agora.', { type: 'error' });
-    }
-  });
-
-  document.getElementById('firebase-config-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const raw = document.getElementById('firebase-config-json').value.trim();
-    try {
-      const parsed = JSON.parse(raw);
-      if (!isValidFirebaseConfig(parsed)) {
-        throw new Error('JSON incompleto: informe apiKey, authDomain e projectId.');
-      }
-      saveCustomFirebaseConfig(parsed);
-      await firebaseSync.init();
-      updateCloudUI(firebaseSync.user);
-      showToast('Credenciais Firebase salvas! Agora você pode entrar com Google.', { type: 'success' });
-    } catch (err) {
-      showToast(err.message || 'JSON de configuração inválido.', { type: 'error' });
-    }
-  });
-
-  document.getElementById('btn-clear-firebase-cfg')?.addEventListener('click', () => {
-    saveCustomFirebaseConfig(null);
-    document.getElementById('firebase-config-json').value = '';
-    updateCloudUI(null);
-    showToast('Credenciais personalizadas removidas.', { type: 'info' });
-  });
-
   // Settings: Local Backup & Reset
   document.getElementById('btn-backup-export')?.addEventListener('click', () => {
     const json = exportStateBackup(state);
@@ -1654,7 +1577,6 @@ function bindEvents() {
 // Delegated Main Click Handler
 // =========================================================
 async function handleMainClick(e) {
-  // Category & Pending Filter Chips
   const catChip = e.target.closest('[data-filter-cat]');
   if (catChip) {
     ui.activeCategory = catChip.dataset.filterCat;
@@ -1686,7 +1608,7 @@ async function handleMainClick(e) {
           .slice(0, 6)
           .map(
             (s) =>
-              `<button type="button" class="chip-pill text-xs" data-pick-store="${escapeHTML(s)}">🏪 ${escapeHTML(s)}</button>`
+              `<button type="button" class="chip-pill text-xs" data-pick-store="${escapeHTML(s)}">${icon('store', { size: 13 })}<span>${escapeHTML(s)}</span></button>`
           )
           .join('');
         chipsWrap.querySelectorAll('[data-pick-store]').forEach((b) => {
@@ -1738,7 +1660,7 @@ async function handleMainClick(e) {
       switchScannerMode('ocr');
       break;
 
-    case 'reset-filters':
+    case 'reset-filters': {
       ui.searchQuery = '';
       ui.activeCategory = 'all';
       ui.onlyPending = false;
@@ -1746,6 +1668,7 @@ async function handleMainClick(e) {
       if (si) si.value = '';
       renderShopView();
       break;
+    }
 
     case 'load-sample': {
       const sample = createSampleState();

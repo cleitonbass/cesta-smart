@@ -1,16 +1,16 @@
 export const APP_VERSION = '1.0.0';
 
 export const CATEGORIES = [
-  { id: 'hortifruti', label: 'Hortifruti', emoji: '🥬', color: '#16A34A', keywords: ['banana', 'maçã', 'tomate', 'cebola', 'alface', 'batata', 'cenoura', 'laranja', 'limão', 'uva', 'mamão', 'abacaxi', 'fruta', 'verdura', 'legume', 'alho', 'abacate', 'morango'] },
-  { id: 'acougue', label: 'Açougue', emoji: '🥩', color: '#DC2626', keywords: ['carne', 'frango', 'peito', 'alcatra', 'patinho', 'acém', 'linguiça', 'bacon', 'peixe', 'filé', 'costela', 'bovino', 'suíno', 'pernil', 'salsicha'] },
-  { id: 'padaria', label: 'Padaria', emoji: '🥖', color: '#D97706', keywords: ['pão', 'bolo', 'torrada', 'biscoito', 'bolacha', 'pao', 'croissant', 'sonho', 'brioche', 'torta', 'panetone'] },
-  { id: 'laticinios', label: 'Laticínios', emoji: '🥛', color: '#0284C7', keywords: ['leite', 'queijo', 'manteiga', 'margarina', 'iogurte', 'requeijão', 'creme de leite', 'leite condensado', 'mussarela', 'prato', 'nata', 'ovo', 'ovos'] },
-  { id: 'mercearia', label: 'Mercearia', emoji: '🛒', color: '#B45309', keywords: ['arroz', 'feijão', 'macarrão', 'óleo', 'azeite', 'açúcar', 'sal', 'café', 'farinha', 'molho', 'extrato', 'milho', 'ervilha', 'atum', 'sardinha', 'aveia', 'granola', 'achocolatado', 'tempero'] },
-  { id: 'bebidas', label: 'Bebidas', emoji: '🥤', color: '#0EA5E9', keywords: ['água', 'refrigerante', 'suco', 'cerveja', 'vinho', 'chá', 'energético', 'coca', 'guaraná', 'isotônico', 'kombucha'] },
-  { id: 'congelados', label: 'Congelados', emoji: '🧊', color: '#2563EB', keywords: ['sorvete', 'pizza', 'lasanha', 'nuggets', 'hambúrguer', 'polpa', 'açaí', 'batata congelada', 'pão de queijo'] },
-  { id: 'limpeza', label: 'Limpeza', emoji: '🧼', color: '#0D9488', keywords: ['detergente', 'sabão', 'amaciante', 'desinfetante', 'água sanitária', 'esponja', 'alvejante', 'multiuso', 'limpa vidro', 'saco de lixo', 'pano', 'lava roupas'] },
-  { id: 'higiene', label: 'Higiene', emoji: '🪥', color: '#E11D48', keywords: ['sabonete', 'shampoo', 'condicionador', 'creme dental', 'pasta de dente', 'escova', 'desodorante', 'papel higiênico', 'absorvente', 'fralda', 'fio dental', 'lenço'] },
-  { id: 'outros', label: 'Outros', emoji: '📦', color: '#64748B', keywords: [] },
+  { id: 'hortifruti', label: 'Hortifruti', icon: 'leaf', color: '#16A34A', keywords: ['banana', 'maçã', 'tomate', 'cebola', 'alface', 'batata', 'cenoura', 'laranja', 'limão', 'uva', 'mamão', 'abacaxi', 'fruta', 'verdura', 'legume', 'alho', 'abacate', 'morango'] },
+  { id: 'acougue', label: 'Açougue', icon: 'flame', color: '#DC2626', keywords: ['carne', 'frango', 'peito', 'alcatra', 'patinho', 'acém', 'linguiça', 'bacon', 'peixe', 'filé', 'costela', 'bovino', 'suíno', 'pernil', 'salsicha'] },
+  { id: 'padaria', label: 'Padaria', icon: 'wheat', color: '#D97706', keywords: ['pão', 'bolo', 'torrada', 'biscoito', 'bolacha', 'pao', 'croissant', 'sonho', 'brioche', 'torta', 'panetone'] },
+  { id: 'laticinios', label: 'Laticínios', icon: 'droplet', color: '#0284C7', keywords: ['leite', 'queijo', 'manteiga', 'margarina', 'iogurte', 'requeijão', 'creme de leite', 'leite condensado', 'mussarela', 'prato', 'nata', 'ovo', 'ovos'] },
+  { id: 'mercearia', label: 'Mercearia', icon: 'package', color: '#B45309', keywords: ['arroz', 'feijão', 'macarrão', 'óleo', 'azeite', 'açúcar', 'sal', 'café', 'farinha', 'molho', 'extrato', 'milho', 'ervilha', 'atum', 'sardinha', 'aveia', 'granola', 'achocolatado', 'tempero'] },
+  { id: 'bebidas', label: 'Bebidas', icon: 'cup-soda', color: '#0EA5E9', keywords: ['água', 'refrigerante', 'suco', 'cerveja', 'vinho', 'chá', 'energético', 'coca', 'guaraná', 'isotônico', 'kombucha'] },
+  { id: 'congelados', label: 'Congelados', icon: 'snowflake', color: '#2563EB', keywords: ['sorvete', 'pizza', 'lasanha', 'nuggets', 'hambúrguer', 'polpa', 'açaí', 'batata congelada', 'pão de queijo'] },
+  { id: 'limpeza', label: 'Limpeza', icon: 'spray-can', color: '#0D9488', keywords: ['detergente', 'sabão', 'amaciante', 'desinfetante', 'água sanitária', 'esponja', 'alvejante', 'multiuso', 'limpa vidro', 'saco de lixo', 'pano', 'lava roupas'] },
+  { id: 'higiene', label: 'Higiene', icon: 'heart', color: '#E11D48', keywords: ['sabonete', 'shampoo', 'condicionador', 'creme dental', 'pasta de dente', 'escova', 'desodorante', 'papel higiênico', 'absorvente', 'fralda', 'fio dental', 'lenço'] },
+  { id: 'outros', label: 'Outros', icon: 'box', color: '#64748B', keywords: [] },
 ];
 
 export const UNITS = ['un', 'kg', 'g', 'L', 'ml', 'pct', 'cx', 'dz'];

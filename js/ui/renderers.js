@@ -16,6 +16,7 @@ import {
   formatDateTime,
   formatQuantity,
 } from './formatters.js';
+import { icon } from './icons.js';
 
 /**
  * Renders the top Store & Budget progress card.
@@ -34,10 +35,10 @@ export function renderBudgetSummary(containerEl, state) {
     if (totals.confirmedTotal > budget) {
       barColor = 'var(--danger)';
       const over = totals.confirmedTotal - budget;
-      statusBadge = `<span class="badge-price-up">🚨 Ultrapassou ${formatBRL(over)}</span>`;
+      statusBadge = `<span class="badge-price-up">${icon('alert-circle', { size: 13 })} Ultrapassou ${formatBRL(over)}</span>`;
     } else if (ratio >= 80) {
       barColor = 'var(--warning)';
-      statusBadge = `<span class="badge-pending">⚠ ${Math.round(ratio)}% do orçamento</span>`;
+      statusBadge = `<span class="badge-pending">${icon('alert-triangle', { size: 13 })} ${Math.round(ratio)}% do orçamento</span>`;
     } else {
       const left = budget - totals.confirmedTotal;
       statusBadge = `<span class="badge-bought">Restam ${formatBRL(left)}</span>`;
@@ -52,8 +53,9 @@ export function renderBudgetSummary(containerEl, state) {
         <button type="button" data-action="open-store-budget"
           class="text-left bg-transparent border-0 p-0 cursor-pointer group min-w-0 flex-1">
           <div class="flex items-center gap-1.5 text-xs font-semibold text-muted uppercase tracking-wide">
-            <span>🏪 Estabelecimento</span>
-            <span class="text-accent underline">editar</span>
+            ${icon('store', { size: 14 })}
+            <span>Estabelecimento</span>
+            <span class="text-accent underline normal-case">editar</span>
           </div>
           <div class="font-display font-bold text-base text-primary truncate mt-0.5">
             ${escapeHTML(storeName)}
@@ -90,13 +92,13 @@ export function renderBudgetSummary(containerEl, state) {
 
       <div class="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t" style="border-color: var(--border-color)">
         <button type="button" data-action="finish-shopping" class="touch-btn btn-primary text-xs px-2">
-          <span>✓</span><span>Finalizar</span>
+          ${icon('check-circle', { size: 15 })}<span>Finalizar</span>
         </button>
         <button type="button" data-action="open-export" class="touch-btn btn-secondary text-xs px-2">
-          <span>↗</span><span>Exportar</span>
+          ${icon('share-2', { size: 15 })}<span>Exportar</span>
         </button>
         <button type="button" data-action="open-clear-active" class="touch-btn btn-danger-soft text-xs px-2">
-          <span>🗑</span><span>Limpar</span>
+          ${icon('trash', { size: 15 })}<span>Limpar</span>
         </button>
       </div>
     </div>
@@ -121,7 +123,7 @@ export function renderPendingBanner(containerEl, cartItems = []) {
       class="w-full touch-btn justify-between px-4 py-3 text-left rounded-2xl border-2 cursor-pointer"
       style="background: var(--warning-soft); border-color: var(--warning); color: var(--text-primary)">
       <div class="flex items-center gap-3 min-w-0">
-        <span class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0 text-white" style="background: var(--warning)">
+        <span class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0 text-white tabular-nums" style="background: var(--warning)">
           ${pending.length}
         </span>
         <div class="min-w-0">
@@ -133,8 +135,9 @@ export function renderPendingBanner(containerEl, cartItems = []) {
           </div>
         </div>
       </div>
-      <span class="font-bold text-xs px-2.5 py-1.5 rounded-lg shrink-0 text-white" style="background: var(--warning)">
-        Revisar →
+      <span class="inline-flex items-center gap-1 font-bold text-xs px-2.5 py-1.5 rounded-lg shrink-0 text-white" style="background: var(--warning)">
+        <span>Revisar</span>
+        ${icon('arrow-right', { size: 14 })}
       </span>
     </button>
   `;
@@ -159,14 +162,17 @@ export function renderCategoryChips(containerEl, items = [], { activeCategory = 
   const pills = [];
   pills.push(`
     <button type="button" class="chip-pill ${activeCategory === 'all' && !onlyPending ? 'active' : ''}" data-filter-cat="all">
-      Todos <span class="opacity-80 tabular-nums">${items.length}</span>
+      <span>Todos</span>
+      <span class="opacity-80 tabular-nums">${items.length}</span>
     </button>
   `);
 
   if (mode === 'cart' && pendingCount > 0) {
     pills.push(`
       <button type="button" class="chip-pill pending-chip ${onlyPending ? 'active' : ''}" data-filter-pending="toggle">
-        ⚠ Pendentes <span class="tabular-nums">${pendingCount}</span>
+        ${icon('alert-triangle', { size: 14 })}
+        <span>Pendentes</span>
+        <span class="tabular-nums">${pendingCount}</span>
       </button>
     `);
   }
@@ -176,7 +182,7 @@ export function renderCategoryChips(containerEl, items = [], { activeCategory = 
     if (count === 0 && activeCategory !== cat.id) continue;
     pills.push(`
       <button type="button" class="chip-pill ${activeCategory === cat.id && !onlyPending ? 'active' : ''}" data-filter-cat="${cat.id}">
-        <span>${cat.emoji}</span>
+        ${icon(cat.icon, { size: 14 })}
         <span>${escapeHTML(cat.label)}</span>
         <span class="opacity-75 tabular-nums">${count}</span>
       </button>
@@ -196,7 +202,9 @@ export function renderShoppingItems(containerEl, items = [], { mode = 'cart', hi
     if (hasActiveFilter && totalUnfiltered > 0) {
       containerEl.innerHTML = `
         <div class="surface-card p-7 text-center">
-          <div class="text-3xl mb-2">🔎</div>
+          <div class="w-12 h-12 mx-auto mb-2.5 rounded-2xl bg-accent-soft flex items-center justify-center">
+            ${icon('search', { size: 22 })}
+          </div>
           <h3 class="font-display font-bold text-base text-primary">Nenhum produto encontrado</h3>
           <p class="text-sm text-secondary mt-1">Tente outro termo de busca ou limpe o filtro de categoria.</p>
           <button type="button" data-action="reset-filters" class="touch-btn btn-secondary mt-4 px-5">
@@ -210,8 +218,8 @@ export function renderShoppingItems(containerEl, items = [], { mode = 'cart', hi
     const isCart = mode === 'cart';
     containerEl.innerHTML = `
       <div class="surface-card p-6 text-center">
-        <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-accent-soft flex items-center justify-center text-3xl">
-          ${isCart ? '🛒' : '📝'}
+        <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-accent-soft flex items-center justify-center">
+          ${icon(isCart ? 'shopping-cart' : 'clipboard-list', { size: 26 })}
         </div>
         <h3 class="font-display font-bold text-lg text-primary">
           ${isCart ? 'Seu carrinho está vazio' : 'Sua lista está vazia'}
@@ -225,14 +233,14 @@ export function renderShoppingItems(containerEl, items = [], { mode = 'cart', hi
         </p>
         <div class="flex flex-col gap-2.5 mt-5">
           <button type="button" data-action="open-add-item" class="touch-btn btn-primary w-full">
-            <span>＋</span><span>Adicionar primeiro produto</span>
+            ${icon('plus', { size: 18 })}<span>Adicionar primeiro produto</span>
           </button>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" data-action="goto-ocr" class="touch-btn btn-secondary text-xs">
-              <span>📷</span><span>Ler etiqueta OCR</span>
+              ${icon('camera', { size: 15 })}<span>Ler etiqueta OCR</span>
             </button>
             <button type="button" data-action="load-sample" class="touch-btn btn-secondary text-xs">
-              <span>✨</span><span>Dados de exemplo</span>
+              ${icon('sparkles', { size: 15 })}<span>Dados de exemplo</span>
             </button>
           </div>
         </div>
@@ -249,9 +257,9 @@ export function renderShoppingItems(containerEl, items = [], { mode = 'cart', hi
 function renderPriceVariationBadge(cmp) {
   if (!cmp || cmp.direction === 'same') return '';
   if (cmp.direction === 'up') {
-    return `<span class="badge-price-up tabular-nums" title="Último preço: ${formatBRL(cmp.lastPrice)} em ${escapeHTML(cmp.lastStore)}">▲ +${cmp.percent.toFixed(1)}%</span>`;
+    return `<span class="badge-price-up tabular-nums" title="Último preço: ${formatBRL(cmp.lastPrice)} em ${escapeHTML(cmp.lastStore)}">${icon('trending-up', { size: 13 })} +${cmp.percent.toFixed(1)}%</span>`;
   }
-  return `<span class="badge-price-down tabular-nums" title="Último preço: ${formatBRL(cmp.lastPrice)} em ${escapeHTML(cmp.lastStore)}">▼ ${cmp.percent.toFixed(1)}%</span>`;
+  return `<span class="badge-price-down tabular-nums" title="Último preço: ${formatBRL(cmp.lastPrice)} em ${escapeHTML(cmp.lastStore)}">${icon('trending-down', { size: 13 })} ${cmp.percent.toFixed(1)}%</span>`;
 }
 
 function renderCartItemCard(item, history) {
@@ -266,10 +274,11 @@ function renderCartItemCard(item, history) {
       <div class="flex items-start justify-between gap-2.5">
         <div class="min-w-0 flex-1">
           <div class="flex items-center flex-wrap gap-1.5 mb-1">
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full" style="background:var(--bg-subtle); color:var(--text-secondary)">
-              ${cat.emoji} ${escapeHTML(cat.label)}
+            <span class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full" style="background:var(--bg-subtle); color:var(--text-secondary)">
+              ${icon(cat.icon, { size: 12 })}
+              <span>${escapeHTML(cat.label)}</span>
             </span>
-            ${isPending ? `<span class="badge-pending">⚠ Preço Pendente</span>` : ''}
+            ${isPending ? `<span class="badge-pending">${icon('alert-triangle', { size: 12 })} Preço Pendente</span>` : ''}
             ${renderPriceVariationBadge(cmp)}
           </div>
           <h4 class="font-bold text-[15px] text-primary leading-snug break-words">
@@ -304,19 +313,19 @@ function renderCartItemCard(item, history) {
 
       <div class="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t" style="border-color: var(--border-color)">
         <div class="qty-stepper" aria-label="Quantidade de ${escapeHTML(item.name)}">
-          <button type="button" data-action="dec-qty" data-mode="cart" data-id="${escapeHTML(item.id)}" aria-label="Diminuir quantidade">−</button>
+          <button type="button" data-action="dec-qty" data-mode="cart" data-id="${escapeHTML(item.id)}" aria-label="Diminuir quantidade">${icon('minus', { size: 15 })}</button>
           <span class="tabular-nums">${escapeHTML(formatQuantity(qty, item.unit || 'un'))}</span>
-          <button type="button" data-action="inc-qty" data-mode="cart" data-id="${escapeHTML(item.id)}" aria-label="Aumentar quantidade">＋</button>
+          <button type="button" data-action="inc-qty" data-mode="cart" data-id="${escapeHTML(item.id)}" aria-label="Aumentar quantidade">${icon('plus', { size: 15 })}</button>
         </div>
 
         <div class="flex items-center gap-1">
           <button type="button" data-action="edit-item" data-mode="cart" data-id="${escapeHTML(item.id)}"
             class="touch-btn btn-ghost text-xs px-2.5" style="min-height:38px" aria-label="Editar produto">
-            ✏️ Editar
+            ${icon('pencil', { size: 14 })}<span>Editar</span>
           </button>
           <button type="button" data-action="delete-item" data-mode="cart" data-id="${escapeHTML(item.id)}"
-            class="touch-btn btn-ghost text-xs px-2.5" style="min-height:38px; color:var(--danger)" aria-label="Remover produto">
-            ✕
+            class="touch-btn btn-ghost text-xs px-2" style="min-height:38px; color:var(--danger)" aria-label="Remover produto">
+            ${icon('trash', { size: 15 })}
           </button>
         </div>
       </div>
@@ -335,21 +344,22 @@ function renderListItemCard(item, history) {
       <div class="flex items-start gap-3">
         <button type="button" data-action="toggle-list-bought" data-id="${escapeHTML(item.id)}"
           aria-label="${item.bought ? 'Desmarcar como pego' : 'Marcar como pego'}"
-          class="w-11 h-11 shrink-0 rounded-xl border-2 flex items-center justify-center font-bold text-lg cursor-pointer transition-colors"
+          class="w-11 h-11 shrink-0 rounded-xl border-2 flex items-center justify-center cursor-pointer transition-colors"
           style="${
             item.bought
               ? 'background:var(--accent); border-color:var(--accent); color:var(--accent-fg)'
               : 'background:var(--bg-surface); border-color:var(--border-strong); color:transparent'
           }">
-          ✓
+          ${icon('check', { size: 20, strokeWidth: 2.6 })}
         </button>
 
         <div class="min-w-0 flex-1">
           <div class="flex items-center flex-wrap gap-1.5 mb-1">
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full" style="background:var(--bg-subtle); color:var(--text-secondary)">
-              ${cat.emoji} ${escapeHTML(cat.label)}
+            <span class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full" style="background:var(--bg-subtle); color:var(--text-secondary)">
+              ${icon(cat.icon, { size: 12 })}
+              <span>${escapeHTML(cat.label)}</span>
             </span>
-            ${item.bought ? `<span class="badge-bought">✓ No carrinho / Pego</span>` : ''}
+            ${item.bought ? `<span class="badge-bought">${icon('check', { size: 12 })} No carrinho / Pego</span>` : ''}
             ${renderPriceVariationBadge(cmp)}
           </div>
           <h4 class="font-bold text-[15px] leading-snug break-words ${item.bought ? 'line-through text-muted' : 'text-primary'}">
@@ -365,20 +375,20 @@ function renderListItemCard(item, history) {
       <div class="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t" style="border-color: var(--border-color)">
         ${
           item.bought
-            ? `<span class="text-xs font-semibold text-accent">✓ Item marcado automaticamente</span>`
+            ? `<span class="inline-flex items-center gap-1 text-xs font-semibold text-accent">${icon('check-circle', { size: 14 })} Marcado automaticamente</span>`
             : `<button type="button" data-action="move-list-to-cart" data-id="${escapeHTML(item.id)}"
                  class="touch-btn btn-primary text-xs px-3.5" style="min-height:38px">
-                 🛒 Colocar no Carrinho
+                 ${icon('shopping-cart', { size: 15 })}<span>Colocar no Carrinho</span>
                </button>`
         }
         <div class="flex items-center gap-1">
           <button type="button" data-action="edit-item" data-mode="list" data-id="${escapeHTML(item.id)}"
-            class="touch-btn btn-ghost text-xs px-2.5" style="min-height:38px">
-            ✏️
+            class="touch-btn btn-ghost text-xs px-2" style="min-height:38px" aria-label="Editar item">
+            ${icon('pencil', { size: 15 })}
           </button>
           <button type="button" data-action="delete-item" data-mode="list" data-id="${escapeHTML(item.id)}"
-            class="touch-btn btn-ghost text-xs px-2.5" style="min-height:38px; color:var(--danger)">
-            ✕
+            class="touch-btn btn-ghost text-xs px-2" style="min-height:38px; color:var(--danger)" aria-label="Remover item">
+            ${icon('trash', { size: 15 })}
           </button>
         </div>
       </div>
@@ -387,7 +397,7 @@ function renderListItemCard(item, history) {
 }
 
 /**
- * Renders the History view metrics, category breakdown, and trip list.
+ * Renders the History view metrics and trip list.
  */
 export function renderHistoryView(statsContainer, listContainer, history = []) {
   const stats = computeHistoryStats(history);
@@ -420,13 +430,15 @@ export function renderHistoryView(statsContainer, listContainer, history = []) {
   if (!history.length) {
     listContainer.innerHTML = `
       <div class="surface-card p-6 text-center">
-        <div class="text-3xl mb-2">📊</div>
+        <div class="w-12 h-12 mx-auto mb-2.5 rounded-2xl bg-accent-soft flex items-center justify-center">
+          ${icon('bar-chart', { size: 22 })}
+        </div>
         <h3 class="font-display font-bold text-base text-primary">Sem compras finalizadas ainda</h3>
         <p class="text-sm text-secondary mt-1">
           Quando você finalizar uma compra no carrinho, ela aparecerá aqui com histórico de variação de preços.
         </p>
         <button type="button" data-action="load-sample" class="touch-btn btn-secondary mt-4 px-5 text-xs">
-          ✨ Carregar histórico de exemplo
+          ${icon('sparkles', { size: 15 })}<span>Carregar histórico de exemplo</span>
         </button>
       </div>
     `;
@@ -443,9 +455,10 @@ export function renderHistoryView(statsContainer, listContainer, history = []) {
           const sub = (Number(it.price) || 0) * (Number(it.quantity) || 1);
           return `
             <div class="flex items-center justify-between gap-2 py-1.5 text-xs border-b last:border-b-0" style="border-color: var(--border-color)">
-              <div class="min-w-0">
-                <span class="font-semibold text-primary">${cat.emoji} ${escapeHTML(it.name)}</span>
-                <span class="text-muted"> (${escapeHTML(formatQuantity(it.quantity, it.unit || 'un'))})</span>
+              <div class="min-w-0 flex items-center gap-1.5">
+                <span class="text-muted">${icon(cat.icon, { size: 13 })}</span>
+                <span class="font-semibold text-primary truncate">${escapeHTML(it.name)}</span>
+                <span class="text-muted shrink-0">(${escapeHTML(formatQuantity(it.quantity, it.unit || 'un'))})</span>
               </div>
               <div class="font-bold tabular-nums text-primary shrink-0">${formatBRL(sub)}</div>
             </div>
@@ -457,8 +470,9 @@ export function renderHistoryView(statsContainer, listContainer, history = []) {
         <details class="surface-card overflow-hidden group">
           <summary class="p-4 cursor-pointer list-none flex items-center justify-between gap-3">
             <div class="min-w-0">
-              <div class="font-display font-bold text-base text-primary truncate">
-                🏪 ${escapeHTML(trip.storeName || 'Supermercado')}
+              <div class="font-display font-bold text-base text-primary truncate flex items-center gap-1.5">
+                <span class="text-accent">${icon('store', { size: 15 })}</span>
+                <span class="truncate">${escapeHTML(trip.storeName || 'Supermercado')}</span>
               </div>
               <div class="text-xs text-muted mt-0.5">
                 ${formatDateTime(trip.date)} • ${(trip.items || []).length} itens
@@ -479,13 +493,13 @@ export function renderHistoryView(statsContainer, listContainer, history = []) {
             <div class="mb-3">${itemsHtml}</div>
             <div class="grid grid-cols-3 gap-2">
               <button type="button" data-action="export-history-pdf" data-id="${escapeHTML(trip.id)}" class="touch-btn btn-secondary text-xs px-2">
-                📄 PDF
+                ${icon('file-text', { size: 14 })}<span>PDF</span>
               </button>
               <button type="button" data-action="reuse-history" data-id="${escapeHTML(trip.id)}" class="touch-btn btn-secondary text-xs px-2">
-                📝 Reusar
+                ${icon('rotate-ccw', { size: 14 })}<span>Reusar</span>
               </button>
               <button type="button" data-action="delete-history" data-id="${escapeHTML(trip.id)}" class="touch-btn btn-danger-soft text-xs px-2">
-                🗑 Excluir
+                ${icon('trash', { size: 14 })}<span>Excluir</span>
               </button>
             </div>
           </div>
@@ -511,7 +525,10 @@ export function renderNfceHistory(containerEl, receipts = []) {
       (r) => `
       <div class="surface-subtle p-3 space-y-2 border" style="border-color: var(--border-color)">
         <div class="flex items-center justify-between gap-2">
-          <span class="font-bold text-xs text-primary">🧾 ${escapeHTML(r.modelo)} • ${escapeHTML(r.stateName)} (${escapeHTML(r.uf)})</span>
+          <span class="inline-flex items-center gap-1.5 font-bold text-xs text-primary">
+            ${icon('receipt', { size: 14 })}
+            <span>${escapeHTML(r.modelo)} • ${escapeHTML(r.stateName)} (${escapeHTML(r.uf)})</span>
+          </span>
           <span class="text-[11px] text-muted">${formatDate(r.scannedAt)}</span>
         </div>
         <div class="text-xs text-secondary space-y-0.5">
@@ -522,11 +539,11 @@ export function renderNfceHistory(containerEl, receipts = []) {
         <div class="flex gap-2 pt-1">
           <a href="${escapeHTML(r.verifyUrl)}" target="_blank" rel="noopener noreferrer"
              class="touch-btn btn-primary text-xs px-3 flex-1 no-underline">
-            🔒 Verificar na SEFAZ (${escapeHTML(r.uf)})
+            ${icon('shield-check', { size: 14 })}<span>Verificar na SEFAZ (${escapeHTML(r.uf)})</span>
           </a>
           <button type="button" data-action="copy-nfce-key" data-key="${escapeHTML(r.accessKey)}"
             class="touch-btn btn-secondary text-xs px-3">
-            📋 Chave
+            ${icon('copy', { size: 14 })}<span>Chave</span>
           </button>
         </div>
       </div>

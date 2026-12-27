@@ -40,12 +40,12 @@ async function ensureJsPDF() {
  * Formats Shopping List or Cart into clean, WhatsApp-ready text grouped by category.
  */
 export function formatItemsForShare({ items = [], mode = 'list', storeName = '', budget = 0 }) {
-  const title = mode === 'cart' ? '🛒 *Meu Carrinho — CestaSmart*' : '📝 *Minha Lista de Compras — CestaSmart*';
+  const title = mode === 'cart' ? '*Meu Carrinho — CestaSmart*' : '*Minha Lista de Compras — CestaSmart*';
   const lines = [title];
 
-  if (storeName) lines.push(`🏪 Mercado: ${storeName}`);
-  lines.push(`📅 Data: ${formatDate(new Date())}`);
-  if (budget > 0) lines.push(`🎯 Orçamento: ${formatBRL(budget)}`);
+  if (storeName) lines.push(`Mercado: ${storeName}`);
+  lines.push(`Data: ${formatDate(new Date())}`);
+  if (budget > 0) lines.push(`Orçamento: ${formatBRL(budget)}`);
   lines.push('');
 
   // Group by category
@@ -58,9 +58,9 @@ export function formatItemsForShare({ items = [], mode = 'list', storeName = '',
 
   for (const [catId, catItems] of groups.entries()) {
     const cat = getCategoryById(catId);
-    lines.push(`${cat.emoji} *${cat.label}*`);
+    lines.push(`*${cat.label}*`);
     for (const item of catItems) {
-      const check = mode === 'list' ? (item.bought ? '✅' : '⬜') : item.pricePending ? '⚠️' : '•';
+      const check = mode === 'list' ? (item.bought ? '[x]' : '[ ]') : item.pricePending ? '[!]' : '-';
       const qtyLabel = formatQuantity(item.quantity, item.unit);
       let pricePart = '';
       if (item.pricePending) {
@@ -78,16 +78,16 @@ export function formatItemsForShare({ items = [], mode = 'list', storeName = '',
 
   if (mode === 'cart') {
     const totals = computeCartTotals(items);
-    lines.push(`💰 *Total confirmado:* ${formatBRL(totals.confirmedTotal)}`);
+    lines.push(`*Total confirmado:* ${formatBRL(totals.confirmedTotal)}`);
     if (totals.pendingCount > 0) {
-      lines.push(`⚠️ *Itens sem preço:* ${totals.pendingCount}`);
+      lines.push(`*Itens sem preço:* ${totals.pendingCount}`);
       if (totals.estimatedPendingTotal > 0) {
-        lines.push(`📊 *Total projetado (com estimativas):* ${formatBRL(totals.projectedTotal)}`);
+        lines.push(`*Total projetado (com estimativas):* ${formatBRL(totals.projectedTotal)}`);
       }
     }
   } else {
     const boughtCount = items.filter((i) => i.bought).length;
-    lines.push(`📌 *Resumo:* ${items.length} itens (${boughtCount} já no carrinho)`);
+    lines.push(`*Resumo:* ${items.length} itens (${boughtCount} já no carrinho)`);
   }
 
   return lines.join('\n').trim();
